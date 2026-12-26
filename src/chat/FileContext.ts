@@ -1,4 +1,5 @@
 export interface FileContext {
+  readonly targetId: string;
   readonly name: string;
   readonly path: string;
   readonly languageId: string;

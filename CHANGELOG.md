@@ -1,5 +1,13 @@
 # Change Log
 
+## 0.4.0
+
+- Added **Edit file** mode that asks Ollama to rewrite the complete active file from a user prompt.
+- Added proposed file edit cards with **Apply to file**, **View diff**, and **Discard** actions.
+- Added diff previews using a read-only content provider and `vscode.diff`.
+- Added stale-file protection that refuses to apply an edit if the file changed after the proposal.
+- Added edit response parsing for `<updated_file>` tags, fenced code blocks, and raw content with line-ending preservation.
+
 ## 0.3.0
 
 - Added an Ollama File Agent icon to the Activity Bar that opens the chat view in the left sidebar.

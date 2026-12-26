@@ -17,10 +17,12 @@ import {
   CHAT_VIEW_ID,
   ChatSidebarViewProvider,
 } from "./vscode/ChatSidebarViewProvider";
+import { FileEditService } from "./vscode/FileEditService";
 import { ModelSelectionService } from "./vscode/ModelSelectionService";
 export function activate(context: ExtensionContext): void {
   const configurationService = new ConfigurationService();
   const activeDocumentTracker = new ActiveDocumentTracker();
+  const fileEditService = new FileEditService();
   const chatService = new OllamaChatService(
     configurationService,
     (baseUrl) => new OllamaHttpClient(baseUrl),
@@ -29,6 +31,7 @@ export function activate(context: ExtensionContext): void {
     chatService,
     activeDocumentTracker,
     configurationService,
+    fileEditService,
   );
   const modelSelectionService = new ModelSelectionService(chatService, configurationService);
   const chatSidebarViewProvider = new ChatSidebarViewProvider({
@@ -47,6 +50,7 @@ export function activate(context: ExtensionContext): void {
   });
   context.subscriptions.push(
     activeDocumentTracker,
+    fileEditService,
     chatController,
     chatSidebarViewProvider,
     window.registerWebviewViewProvider(CHAT_VIEW_ID, chatSidebarViewProvider, {

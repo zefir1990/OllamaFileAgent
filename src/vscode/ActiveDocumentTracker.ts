@@ -43,7 +43,11 @@ export class ActiveDocumentTracker implements ActiveFileProvider, Disposable {
     if (!document) {
       return undefined;
     }
-    return { ...this.describeDocument(document), content: document.getText() };
+    return {
+      ...this.describeDocument(document),
+      targetId: document.uri.toString(),
+      content: document.getText(),
+    };
   }
   getActiveFileSummary(): FileSummary | undefined {
     const document = this.getActiveDocument();

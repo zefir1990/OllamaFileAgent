@@ -4,7 +4,9 @@ const elements = {
   messages: document.getElementById("messages"),
   messageList: document.getElementById("message-list"),
   emptyState: document.getElementById("empty-state"),
-  emptyFileName: document.getElementById("empty-file-name"),
+  emptyTitle: document.getElementById("empty-title"),
+  emptyDescription: document.getElementById("empty-description"),
+  suggestions: document.getElementById("suggestions"),
   fileContext: document.getElementById("file-context"),
   fileName: document.getElementById("file-name"),
   modelContext: document.getElementById("model-context"),
@@ -12,15 +14,55 @@ const elements = {
   modelLabel: document.getElementById("model-label"),
   promptInput: document.getElementById("prompt-input"),
   sendButton: document.getElementById("send-button"),
+  sendButtonLabel: document.getElementById("send-button-label"),
   stopButton: document.getElementById("stop-button"),
+  askModeButton: document.getElementById("ask-mode-button"),
+  editModeButton: document.getElementById("edit-mode-button"),
   clearButton: document.getElementById("clear-button"),
   settingsButton: document.getElementById("settings-button"),
   notice: document.getElementById("notice")
 };
+const EMPTY_STATE_PRESETS = {
+  ask: {
+    title: "Ask about the file you are editing",
+    describe: (fileName) =>
+      `Your prompt and the complete contents of ${fileName} are sent to your configured Ollama model. The streamed answer appears here.`,
+    suggestions: [
+      { label: "Explain this file", prompt: "Explain what this file does." },
+      {
+        label: "Find bugs and edge cases",
+        prompt: "Find bugs, edge cases, and risky assumptions in this file."
+      },
+      {
+        label: "Suggest improvements",
+        prompt: "Suggest concrete improvements to this file and explain why they help."
+      }
+    ]
+  },
+  edit: {
+    title: "Ask Ollama to edit this file",
+    describe: (fileName) =>
+      `Describe the change you want. Ollama proposes an updated version of ${fileName} that you can review in a diff before applying it.`,
+    suggestions: [
+      {
+        label: "Add error handling",
+        prompt: "Add appropriate error handling to this file without changing unrelated behavior."
+      },
+      {
+        label: "Add clarifying comments",
+        prompt: "Add concise comments that explain the non-obvious logic in this file."
+      },
+      {
+        label: "Improve readability",
+        prompt: "Refactor this file for readability without changing its behavior."
+      }
+    ]
+  }
+};
 const messageEntries = new Map();
 const pendingRenderEntries = new Set();
-const suggestionButtons = Array.from(document.querySelectorAll(".suggestion"));
 let session = { activeFile: null, model: "", baseUrl: "", contextLength: 0, isGenerating: false };
+let composerMode = "ask";
 let pendingPrompt = "";
 let noticeTimeoutId = 0;
 let renderFrameId = 0;
@@ -56,17 +98,51 @@ elements.promptInput.addEventListener("keydown", (event) => {
   }
 });
 elements.messageList.addEventListener("click", handleMessageListClick);
-for (const suggestionButton of suggestionButtons) {
-  suggestionButton.addEventListener("click", () => {
-    setPrompt(suggestionButton.dataset.prompt || "");
-  });
-}
+elements.askModeButton.addEventListener("click", () => {
+  setComposerMode("ask");
+});
+elements.editModeButton.addEventListener("click", () => {
+  setComposerMode("edit");
+});
 window.addEventListener("message", (event) => {
   handleExtensionMessage(event.data);
 });
+renderEmptyStateCopy();
 postToExtension({ type: "ready" });
 function postToExtension(message) {
   vscode.postMessage(message);
+}
+function setComposerMode(nextMode) {
+  if (nextMode !== "ask" && nextMode !== "edit") {
+    return;
+  }
+  composerMode = nextMode;
+  const isAskMode = composerMode === "ask";
+  elements.askModeButton.classList.toggle("is-active", isAskMode);
+  elements.askModeButton.setAttribute("aria-pressed", String(isAskMode));
+  elements.editModeButton.classList.toggle("is-active", !isAskMode);
+  elements.editModeButton.setAttribute("aria-pressed", String(!isAskMode));
+  renderEmptyStateCopy();
+  updateComposer();
+  focusPromptInput();
+}
+function renderEmptyStateCopy() {
+  const preset = EMPTY_STATE_PRESETS[composerMode];
+  const fileName = session.activeFile ? session.activeFile.name : "the active file";
+  elements.emptyTitle.textContent = preset.title;
+  elements.emptyDescription.textContent = preset.describe(fileName);
+  elements.suggestions.replaceChildren();
+  for (const suggestion of preset.suggestions) {
+    const suggestionButton = document.createElement("button");
+    suggestionButton.type = "button";
+    suggestionButton.className = "suggestion";
+    suggestionButton.textContent = suggestion.label;
+    suggestionButton.disabled = !session.activeFile;
+    suggestionButton.addEventListener("click", () => {
+      setPrompt(suggestion.prompt);
+    });
+    elements.suggestions.appendChild(suggestionButton);
+  }
 }
 function submitPrompt() {
   const prompt = elements.promptInput.value.trim();
@@ -82,7 +158,7 @@ function submitPrompt() {
   resizePromptInput();
   updateComposer();
   hideNotice();
-  postToExtension({ type: "sendPrompt", prompt });
+  postToExtension({ type: "sendPrompt", prompt, mode: composerMode });
 }
 function setPrompt(prompt) {
   elements.promptInput.value = prompt;
@@ -108,10 +184,20 @@ function resizePromptInput() {
 function updateComposer() {
   const activeFile = session.activeFile;
   const hasActiveFile = Boolean(activeFile);
+  const isEditMode = composerMode === "edit";
   elements.promptInput.disabled = !hasActiveFile;
-  elements.promptInput.placeholder = hasActiveFile
-    ? `Ask about ${activeFile.name}...`
-    : "Open a file to ask a question...";
+  if (hasActiveFile) {
+    elements.promptInput.placeholder = isEditMode
+      ? `Describe how to edit ${activeFile.name}...`
+      : `Ask about ${activeFile.name}...`;
+  } else {
+    elements.promptInput.placeholder = isEditMode
+      ? "Open a file to propose an edit..."
+      : "Open a file to ask a question...";
+  }
+  elements.sendButtonLabel.textContent = isEditMode ? "Propose" : "Send";
+  elements.sendButton.title = isEditMode ? "Propose edit (Enter)" : "Send prompt (Enter)";
+  elements.sendButton.setAttribute("aria-label", isEditMode ? "Propose edit" : "Send prompt");
   elements.sendButton.hidden = session.isGenerating;
   elements.stopButton.hidden = !session.isGenerating;
   elements.sendButton.disabled =
@@ -199,10 +285,7 @@ function applySession(nextSession) {
   elements.fileContext.title = activeFile
     ? `${activeFile.path} (${activeFile.languageId})`
     : "No active text editor file";
-  elements.emptyFileName.textContent = activeFile ? activeFile.name : "the active file";
-  for (const suggestionButton of suggestionButtons) {
-    suggestionButton.disabled = !activeFile;
-  }
+  renderEmptyStateCopy();
   updateComposer();
 }
 function handlePromptRejected(message) {
@@ -318,6 +401,12 @@ function createMessageEntry(message) {
   author.className = "message-author";
   author.textContent = message.role === "user" ? "You" : "Ollama";
   header.appendChild(author);
+  if (message.role === "user" && message.mode === "edit") {
+    const modeBadge = document.createElement("span");
+    modeBadge.className = "message-mode";
+    modeBadge.textContent = "Edit";
+    header.appendChild(modeBadge);
+  }
   if (message.role === "assistant" && message.model) {
     const model = document.createElement("span");
     model.className = "message-model";
@@ -334,16 +423,19 @@ function createMessageEntry(message) {
   const content = document.createElement("div");
   content.className =
     message.role === "user" ? "message-content" : "message-content markdown";
-  article.append(header, content);
   const entry = { message: { ...message }, article, content };
   if (message.role === "assistant") {
+    const editCard = document.createElement("div");
+    editCard.className = "edit-card";
+    editCard.hidden = true;
     const progress = document.createElement("div");
     progress.className = "message-progress";
     const spinner = document.createElement("span");
     spinner.className = "progress-spinner";
     spinner.setAttribute("aria-hidden", "true");
     const progressLabel = document.createElement("span");
-    progressLabel.textContent = "Generating answer...";
+    progressLabel.textContent =
+      message.mode === "edit" ? "Generating file edit..." : "Generating answer...";
     progress.append(spinner, progressLabel);
     const errorBox = document.createElement("div");
     errorBox.className = "message-error";
@@ -356,11 +448,14 @@ function createMessageEntry(message) {
     const stoppedNote = document.createElement("div");
     stoppedNote.className = "message-note";
     stoppedNote.textContent = "Generation stopped.";
-    article.append(progress, errorBox, stoppedNote);
+    article.append(header, content, editCard, progress, errorBox, stoppedNote);
+    entry.editCard = editCard;
     entry.progress = progress;
     entry.errorBox = errorBox;
     entry.errorText = errorText;
     entry.stoppedNote = stoppedNote;
+  } else {
+    article.append(header, content);
   }
   return entry;
 }
@@ -375,6 +470,7 @@ function renderMessageEntry(entry) {
   if (message.content.length > 0) {
     renderMarkdown(entry.content, message.content);
   }
+  renderEditCard(entry.editCard, message.proposedEdit);
   entry.progress.hidden = message.status !== "streaming";
   const hasError = message.status === "error";
   entry.errorBox.hidden = !hasError;
@@ -382,6 +478,97 @@ function renderMessageEntry(entry) {
     entry.errorText.textContent = message.error || "The Ollama request failed.";
   }
   entry.stoppedNote.hidden = message.status !== "stopped";
+}
+function renderEditCard(card, proposedEdit) {
+  if (!card) {
+    return;
+  }
+  if (!proposedEdit) {
+    card.hidden = true;
+    card.className = "edit-card";
+    card.replaceChildren();
+    return;
+  }
+  const status = proposedEdit.status;
+  card.hidden = false;
+  card.className = `edit-card is-${status}`;
+  card.dataset.editId = proposedEdit.id;
+  card.replaceChildren();
+  const header = document.createElement("div");
+  header.className = "edit-card-header";
+  const titleRow = document.createElement("div");
+  titleRow.className = "edit-card-title-row";
+  const badge = document.createElement("span");
+  badge.className = "edit-card-badge";
+  badge.textContent = "Edit";
+  const title = document.createElement("span");
+  title.className = "edit-card-title";
+  title.textContent = "Proposed file edit";
+  titleRow.append(badge, title);
+  const file = document.createElement("div");
+  file.className = "edit-card-file";
+  file.textContent = proposedEdit.filePath || proposedEdit.fileName;
+  file.title = proposedEdit.filePath || proposedEdit.fileName;
+  header.append(titleRow, file);
+  card.appendChild(header);
+  if (status === "pending" || status === "applying") {
+    const isApplying = status === "applying";
+    const actions = document.createElement("div");
+    actions.className = "edit-card-actions";
+    const applyButton = createEditButton(
+      isApplying ? "Applying..." : "Apply to file",
+      "apply",
+      proposedEdit.id,
+      true
+    );
+    applyButton.disabled = isApplying;
+    const diffButton = createEditButton("View diff", "diff", proposedEdit.id, false);
+    diffButton.disabled = isApplying;
+    const discardButton = createEditButton("Discard", "discard", proposedEdit.id, false);
+    discardButton.disabled = isApplying;
+    actions.append(applyButton, diffButton, discardButton);
+    const note = document.createElement("div");
+    note.className = "edit-card-note";
+    note.textContent = isApplying
+      ? "Applying changes..."
+      : "Review the diff before applying. The file changes only after you click Apply.";
+    card.append(actions, note);
+    return;
+  }
+  if (status === "applied") {
+    const note = document.createElement("div");
+    note.className = "edit-card-note edit-card-success";
+    note.textContent = `Applied to ${proposedEdit.fileName}. Use Undo in the editor to revert.`;
+    card.appendChild(note);
+    return;
+  }
+  if (status === "discarded") {
+    const note = document.createElement("div");
+    note.className = "edit-card-note";
+    note.textContent = "Proposed edit discarded.";
+    card.appendChild(note);
+    return;
+  }
+  const error = document.createElement("div");
+  error.className = "edit-card-error";
+  error.setAttribute("role", "alert");
+  error.textContent = proposedEdit.error || "Could not apply the edit.";
+  const actions = document.createElement("div");
+  actions.className = "edit-card-actions";
+  actions.append(
+    createEditButton("View diff", "diff", proposedEdit.id, false),
+    createEditButton("Dismiss", "discard", proposedEdit.id, false)
+  );
+  card.append(error, actions);
+}
+function createEditButton(label, action, editId, isPrimary) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `edit-button${isPrimary ? " edit-button-primary" : ""}`;
+  button.dataset.editAction = action;
+  button.dataset.editId = editId;
+  button.textContent = label;
+  return button;
 }
 function isNearBottom() {
   const scrollPosition =
@@ -394,7 +581,27 @@ function scrollToBottom() {
   elements.messages.scrollTop = elements.messages.scrollHeight;
 }
 function handleMessageListClick(event) {
-  const target = event.target instanceof Element ? event.target.closest("a.external-link") : null;
+  if (!(event.target instanceof Element)) {
+    return;
+  }
+  const editButton = event.target.closest("[data-edit-action]");
+  if (editButton) {
+    event.preventDefault();
+    const editAction = editButton.dataset.editAction;
+    const editId = editButton.dataset.editId;
+    if (!editId) {
+      return;
+    }
+    if (editAction === "apply") {
+      postToExtension({ type: "applyFileEdit", editId });
+    } else if (editAction === "discard") {
+      postToExtension({ type: "discardFileEdit", editId });
+    } else if (editAction === "diff") {
+      postToExtension({ type: "openFileEditDiff", editId });
+    }
+    return;
+  }
+  const target = event.target.closest("a.external-link");
   if (!target) {
     return;
   }

@@ -1,14 +1,17 @@
 # Ollama File Agent
 
-Ollama File Agent is a Visual Studio Code extension that sends the entire file you are editing, together with your prompt, to a local Ollama model. The answer streams into an Ollama File Agent chat view in the left sidebar.
+Ollama File Agent is a Visual Studio Code extension that sends the entire file you are editing, together with your prompt, to a local Ollama model. Use **Ask** mode to stream answers about the file, or **Edit file** mode to have Ollama propose an updated version of the file that you can review in a diff and apply.
 
 ## Features
 
 - Adds an Ollama File Agent icon to the Activity Bar; click it to open the chat view in the left sidebar.
 - Sends the complete contents of the active editor file with every prompt, including unsaved changes.
 - Uses the model configured in `ollamaFileAgent.model`, the server configured in `ollamaFileAgent.baseUrl`, and the context window configured in `ollamaFileAgent.contextLength`.
-- Streams answers into a Markdown-rendered chat view with labeled code blocks and one-click code copying.
-- Lets you stop an answer in progress, start a new chat, and keep the last active file attached even while the chat view has focus.
+- **Ask** mode streams Markdown-rendered answers with labeled code blocks and one-click code copying.
+- **Edit file** mode asks Ollama for a complete updated version of the active file and shows it as a proposed edit card.
+- Review proposed edits with **Apply to file**, **View diff**, and **Discard**. Changes are written only when you click Apply, and VS Code Undo can revert them.
+- Refuses to apply a proposed edit if the file changed after the proposal was created, protecting newer edits.
+- Lets you stop generation, start a new chat, and keep the last active file attached even while the chat view has focus.
 - Lets you pick an installed Ollama model from a quick pick list with **Ollama File Agent: Select Model**.
 - Opens a quick prompt input from the editor title bar with **Ollama File Agent: Ask About Active File**.
 
@@ -30,9 +33,24 @@ ollama pull qwen3.5:2b
    - Run **Ollama File Agent: Open Chat** from the Command Palette to reveal the sidebar chat view and focus the prompt input.
    - Click the chat icon in the editor title bar to run **Ollama File Agent: Ask About Active File**.
    - Run **Ollama File Agent: Ask About Active File** from the Command Palette and type a prompt.
-3. Type a prompt in the chat view and press `Enter` (use `Shift+Enter` for a new line).
+3. Choose **Ask** or **Edit file** above the prompt box, type a prompt, and press `Enter` (use `Shift+Enter` for a new line).
 
 The chat header shows the file that will be sent and the model that will answer. The entire file is read again each time you send a prompt, so edits and unsaved changes are included.
+
+## Editing the Current File
+
+1. Open the file you want to change and open the chat view.
+2. Select **Edit file** above the prompt box.
+3. Describe the change you want, for example `Fix add so it returns the sum of left and right`, and press `Enter`.
+4. Ollama returns a proposed edit for the file captured when you sent the prompt. The chat shows a **Proposed file edit** card.
+5. Use **View diff** to compare the current file with the proposed version.
+6. Click **Apply to file** to replace the file contents with the proposed version, or **Discard** to leave the file untouched.
+
+Applying an edit uses a VS Code workspace edit, so the file becomes dirty and the change can be reverted with Undo in the editor. The extension does not save the file automatically.
+
+If the file changes after the proposal was created, applying the edit fails with a stale-edit error and the card offers Dismiss. Send the prompt again to generate a fresh proposal from the current file contents. Starting a new chat or clearing the conversation discards all pending proposals without changing files.
+
+The model is instructed to return the complete updated file inside `<updated_file>` tags. The parser also accepts a Markdown code fence or raw file content as a fallback, and preserves the original line endings and trailing newline style. Always review the diff before applying.
 
 ## Settings
 
@@ -58,16 +76,18 @@ If Ollama reports that the prompt is longer than the available context length, i
 | **Ollama File Agent: Ask About Active File** | Reveals the sidebar chat view and asks for a prompt in a quick input box. |
 | **Ollama File Agent: Select Model** | Lists the models installed on the configured Ollama server and updates `ollamaFileAgent.model`. |
 
+**Ask About Active File** always sends an Ask prompt. Use **Edit file** in the chat view to propose file changes.
+
 ## How It Works
 
 For each prompt, the extension builds a chat request for Ollama's `/api/chat` endpoint with:
 
-- A system message instructing the model to answer from the supplied file and return Markdown.
+- A system message instructing the model either to answer from the supplied file in Markdown (**Ask**) or to rewrite the complete file inside `<updated_file>` tags (**Edit file**).
 - A user message containing the active file's name, path, language, complete text, and your prompt.
 
-The request uses `stream: true` and includes `options.num_ctx` from `ollamaFileAgent.contextLength`. The returned newline-delimited JSON chunks are displayed in the chat view as they arrive. Connection failures, missing models, HTTP errors, context length errors, and malformed responses are shown directly in the chat view.
+The request uses `stream: true` and includes `options.num_ctx` from `ollamaFileAgent.contextLength`. In Ask mode, the returned newline-delimited JSON chunks are displayed in the chat view as they arrive. In Edit file mode, the streamed response is accumulated and parsed into a proposed file edit instead of being shown raw. Connection failures, missing models, HTTP errors, context length errors, malformed responses, and invalid edit responses are shown directly in the chat view.
 
-If you hide or close and reopen the chat view, the current conversation is restored in memory while the extension stays active. Starting a new chat clears it.
+If you hide or close and reopen the chat view, the current conversation and any proposed edit cards are restored in memory while the extension stays active. Starting a new chat clears them.
 
 ## Privacy
 
@@ -80,7 +100,7 @@ npm install
 npm run compile
 npm test
 npm run package
-code --install-extension .\ollama-file-agent-0.3.0.vsix
+code --install-extension .\ollama-file-agent-0.4.0.vsix
 ```
 
 Press `F5` in Visual Studio Code to launch an Extension Development Host with this extension loaded.
@@ -89,10 +109,10 @@ Project conventions and architecture notes for AI coding agents are documented i
 
 The source is organized into:
 
-- `src/chat` - prompt construction, Ollama service, and conversation controller.
+- `src/chat` - prompt construction, edit response parsing, Ollama service, and conversation controller.
 - `src/ollama` - streaming HTTP client for the Ollama API.
 - `src/config` - extension settings.
-- `src/vscode` - active file tracking, sidebar chat view provider, webview HTML, and model selection.
+- `src/vscode` - active file tracking, sidebar chat view provider, file edit application and diff previews, webview HTML, and model selection.
 - `src/webview` - message protocol shared with the webview script.
 - `media` - Activity Bar icon, chat view stylesheet, and browser script.
 - `src/test` - unit tests for the core behavior.

@@ -6,20 +6,24 @@ import {
   type FileContext,
 } from "../chat/FileContext";
 import type { AgentSettings } from "../config/AgentSettings";
+import type { ChatMessageView } from "../webview/ChatProtocol";
 import {
   ControllableAnswerService,
   FakeActiveFileProvider,
+  FakeFileEditHandler,
   FakeSettingsProvider,
   flushAsyncWork,
   RecordingChatView,
 } from "./Helpers";
 const sampleFile: FileContext = {
+  targetId: "file:///workspace/src/sample.ts",
   name: "sample.ts",
   path: "src/sample.ts",
   languageId: "typescript",
   content: "export const answer = 42;\n",
 };
 const otherFile: FileContext = {
+  targetId: "file:///workspace/docs/notes.md",
   name: "notes.md",
   path: "docs/notes.md",
   languageId: "markdown",
@@ -34,6 +38,7 @@ interface ControllerFixture {
   readonly answerService: ControllableAnswerService;
   readonly fileProvider: FakeActiveFileProvider;
   readonly settingsProvider: FakeSettingsProvider;
+  readonly fileEditHandler: FakeFileEditHandler;
   readonly controller: ChatController;
   readonly view: RecordingChatView;
 }
@@ -44,10 +49,42 @@ function createFixture(
   const answerService = new ControllableAnswerService();
   const fileProvider = new FakeActiveFileProvider(initialFile ?? undefined);
   const settingsProvider = new FakeSettingsProvider(initialSettings);
-  const controller = new ChatController(answerService, fileProvider, settingsProvider);
+  const fileEditHandler = new FakeFileEditHandler();
+  const controller = new ChatController(
+    answerService,
+    fileProvider,
+    settingsProvider,
+    fileEditHandler,
+  );
   const view = new RecordingChatView();
   controller.attachView(view);
-  return { answerService, fileProvider, settingsProvider, controller, view };
+  return { answerService, fileProvider, settingsProvider, fileEditHandler, controller, view };
+}
+async function completeEditRequest(
+  fixture: ControllerFixture,
+  rawResponse: string,
+  prompt = "Change 42 to 43.",
+): Promise<ChatMessageView> {
+  fixture.controller.processMessage({ type: "sendPrompt", prompt, mode: "edit" });
+  fixture.answerService.emitDelta(rawResponse);
+  fixture.answerService.complete();
+  await flushAsyncWork();
+  const updatedMessages = fixture.view
+    .ofType("messageUpdated")
+    .map((event) => event.message)
+    .reverse();
+  const proposedMessage = updatedMessages.find(
+    (message) => message.proposedEdit !== undefined,
+  );
+  ok(proposedMessage);
+  return proposedMessage;
+}
+function findLatestEditMessage(fixture: ControllerFixture): ChatMessageView | undefined {
+  return fixture.view
+    .ofType("messageUpdated")
+    .map((event) => event.message)
+    .reverse()
+    .find((message) => message.proposedEdit !== undefined);
 }
 describe("ChatController", () => {
   it("hydrates the webview with the current session and no messages", () => {
@@ -109,6 +146,7 @@ describe("ChatController", () => {
     ok(request);
     deepEqual(request.fileContext, sampleFile);
     equal(request.prompt, "What does this file do?");
+    equal(request.mode, "ask");
     ok(request.signal);
     const addedMessages = fixture.view.ofType("messageAdded");
     equal(addedMessages.length, 2);
@@ -275,6 +313,178 @@ describe("ChatController", () => {
       contextLength: 16384,
       isGenerating: false,
     });
+  });
+  it("proposes a file edit without streaming raw content into the chat, then applies it", async () => {
+    const fixture = createFixture();
+    const proposedMessage = await completeEditRequest(
+      fixture,
+      "<updated_file>\nexport const answer = 43;\n</updated_file>",
+    );
+    const editView = proposedMessage.proposedEdit;
+    ok(editView);
+    equal(editView.status, "pending");
+    equal(editView.fileName, "sample.ts");
+    equal(editView.filePath, "src/sample.ts");
+    equal(proposedMessage.content, "");
+    equal(proposedMessage.status, "complete");
+    equal(proposedMessage.mode, "edit");
+    equal(fixture.answerService.requests[0]?.mode, "edit");
+    equal(fixture.view.ofType("messageDelta").length, 0);
+    equal(fixture.fileEditHandler.appliedEdits.length, 0);
+    const addedMessages = fixture.view.ofType("messageAdded");
+    equal(addedMessages[0]?.message.mode, "edit");
+    equal(addedMessages[1]?.message.mode, "edit");
+    fixture.controller.processMessage({ type: "applyFileEdit", editId: editView.id });
+    const applyingMessage = findLatestEditMessage(fixture);
+    ok(applyingMessage?.proposedEdit);
+    equal(applyingMessage.proposedEdit.status, "applying");
+    await flushAsyncWork();
+    const appliedMessage = findLatestEditMessage(fixture);
+    ok(appliedMessage?.proposedEdit);
+    equal(appliedMessage.proposedEdit.status, "applied");
+    equal(appliedMessage.proposedEdit.error, undefined);
+    equal(fixture.fileEditHandler.appliedEdits.length, 1);
+    const appliedEdit = fixture.fileEditHandler.appliedEdits[0];
+    ok(appliedEdit);
+    equal(appliedEdit.id, editView.id);
+    equal(appliedEdit.targetId, sampleFile.targetId);
+    equal(appliedEdit.fileName, "sample.ts");
+    equal(appliedEdit.filePath, "src/sample.ts");
+    equal(appliedEdit.languageId, "typescript");
+    equal(appliedEdit.originalContent, sampleFile.content);
+    equal(appliedEdit.proposedContent, "export const answer = 43;\n");
+  });
+  it("supports a fenced code block fallback when proposing an edit", async () => {
+    const fixture = createFixture();
+    const proposedMessage = await completeEditRequest(
+      fixture,
+      "Here is the updated file:\n```typescript\nexport const answer = 43;\n```",
+    );
+    const editView = proposedMessage.proposedEdit;
+    ok(editView);
+    fixture.controller.processMessage({ type: "applyFileEdit", editId: editView.id });
+    await flushAsyncWork();
+    const appliedEdit = fixture.fileEditHandler.appliedEdits[0];
+    ok(appliedEdit);
+    equal(appliedEdit.proposedContent, "export const answer = 43;\n");
+  });
+  it("discards a proposed edit without changing the file", async () => {
+    const fixture = createFixture();
+    const proposedMessage = await completeEditRequest(
+      fixture,
+      "<updated_file>\nexport const answer = 43;\n</updated_file>",
+    );
+    const editView = proposedMessage.proposedEdit;
+    ok(editView);
+    fixture.controller.processMessage({ type: "discardFileEdit", editId: editView.id });
+    const discardedMessage = findLatestEditMessage(fixture);
+    ok(discardedMessage?.proposedEdit);
+    equal(discardedMessage.proposedEdit.status, "discarded");
+    equal(fixture.fileEditHandler.appliedEdits.length, 0);
+    fixture.controller.processMessage({ type: "applyFileEdit", editId: editView.id });
+    await flushAsyncWork();
+    equal(fixture.fileEditHandler.appliedEdits.length, 0);
+  });
+  it("opens a diff for a proposed edit and reports diff failures", async () => {
+    const fixture = createFixture();
+    const proposedMessage = await completeEditRequest(
+      fixture,
+      "<updated_file>\nexport const answer = 43;\n</updated_file>",
+    );
+    const editView = proposedMessage.proposedEdit;
+    ok(editView);
+    fixture.controller.processMessage({ type: "openFileEditDiff", editId: editView.id });
+    await flushAsyncWork();
+    equal(fixture.fileEditHandler.diffRequests.length, 1);
+    equal(fixture.fileEditHandler.diffRequests[0]?.id, editView.id);
+    fixture.fileEditHandler.diffError = new Error("Could not open the preview.");
+    fixture.controller.processMessage({ type: "openFileEditDiff", editId: editView.id });
+    await flushAsyncWork();
+    const notice = fixture.view.ofType("notice")[0];
+    ok(notice);
+    equal(notice.severity, "error");
+    equal(notice.message, "Could not open the preview.");
+  });
+  it("reports apply failures as edit errors and allows dismissing them", async () => {
+    const fixture = createFixture();
+    const proposedMessage = await completeEditRequest(
+      fixture,
+      "<updated_file>\nexport const answer = 43;\n</updated_file>",
+    );
+    const editView = proposedMessage.proposedEdit;
+    ok(editView);
+    fixture.fileEditHandler.applyError = new Error(
+      "The file changed after this edit was proposed.",
+    );
+    fixture.controller.processMessage({ type: "applyFileEdit", editId: editView.id });
+    await flushAsyncWork();
+    const failedMessage = findLatestEditMessage(fixture);
+    ok(failedMessage?.proposedEdit);
+    equal(failedMessage.proposedEdit.status, "error");
+    equal(
+      failedMessage.proposedEdit.error,
+      "The file changed after this edit was proposed.",
+    );
+    equal(fixture.fileEditHandler.appliedEdits.length, 0);
+    fixture.controller.processMessage({ type: "discardFileEdit", editId: editView.id });
+    const dismissedMessage = findLatestEditMessage(fixture);
+    ok(dismissedMessage?.proposedEdit);
+    equal(dismissedMessage.proposedEdit.status, "discarded");
+    equal(dismissedMessage.proposedEdit.error, undefined);
+  });
+  it("reports incomplete edit responses as errors without proposing an edit", async () => {
+    const fixture = createFixture();
+    fixture.controller.processMessage({
+      type: "sendPrompt",
+      prompt: "Change 42 to 43.",
+      mode: "edit",
+    });
+    fixture.answerService.emitDelta("<updated_file>\nexport const answer = 43;\n");
+    fixture.answerService.complete();
+    await flushAsyncWork();
+    const updatedMessages = fixture.view.ofType("messageUpdated");
+    const updatedMessage = updatedMessages[updatedMessages.length - 1]?.message;
+    ok(updatedMessage);
+    equal(updatedMessage.status, "error");
+    equal(updatedMessage.error, "Ollama returned an incomplete updated file.");
+    equal(updatedMessage.proposedEdit, undefined);
+    equal(updatedMessage.content, "");
+    equal(fixture.view.ofType("messageDelta").length, 0);
+  });
+  it("does not keep raw edit output when an edit generation is stopped", async () => {
+    const fixture = createFixture();
+    fixture.controller.processMessage({
+      type: "sendPrompt",
+      prompt: "Change 42 to 43.",
+      mode: "edit",
+    });
+    fixture.answerService.emitDelta("<updated_file>\nexport const answer = 43;\n");
+    fixture.controller.processMessage({ type: "stopGeneration" });
+    await flushAsyncWork();
+    const updatedMessages = fixture.view.ofType("messageUpdated");
+    const updatedMessage = updatedMessages[updatedMessages.length - 1]?.message;
+    ok(updatedMessage);
+    equal(updatedMessage.status, "stopped");
+    equal(updatedMessage.content, "");
+    equal(updatedMessage.proposedEdit, undefined);
+  });
+  it("ignores pending edits after the conversation is cleared", async () => {
+    const fixture = createFixture();
+    const proposedMessage = await completeEditRequest(
+      fixture,
+      "<updated_file>\nexport const answer = 43;\n</updated_file>",
+    );
+    const editView = proposedMessage.proposedEdit;
+    ok(editView);
+    fixture.controller.processMessage({ type: "clearConversation" });
+    fixture.controller.processMessage({ type: "applyFileEdit", editId: editView.id });
+    await flushAsyncWork();
+    equal(fixture.fileEditHandler.appliedEdits.length, 0);
+    fixture.controller.processMessage({ type: "ready" });
+    const hydrateMessages = fixture.view.ofType("hydrate");
+    const lastHydrate = hydrateMessages[hydrateMessages.length - 1];
+    ok(lastHydrate);
+    deepEqual(lastHydrate.messages, []);
   });
   it("aborts the active request when disposed", async () => {
     const fixture = createFixture();

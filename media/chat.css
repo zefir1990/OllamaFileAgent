@@ -223,11 +223,6 @@ button.context-chip:hover {
   font-size: 12px;
   line-height: 1.55;
 }
-.empty-file {
-  color: var(--vscode-foreground);
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: 11.5px;
-}
 .suggestions {
   display: flex;
   flex-wrap: wrap;
@@ -272,6 +267,18 @@ button.context-chip:hover {
   flex: 0 0 auto;
   color: var(--vscode-foreground);
   font-weight: 600;
+}
+.message-mode {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
+  border-radius: 999px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-transform: uppercase;
 }
 .message-model {
   overflow: hidden;
@@ -326,6 +333,9 @@ button.context-chip:hover {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+.message-assistant .message-content:empty {
+  display: none;
+}
 .message-progress {
   display: flex;
   align-items: center;
@@ -366,6 +376,111 @@ button.context-chip:hover {
   color: var(--vscode-descriptionForeground);
   font-size: 11.5px;
   font-style: italic;
+}
+.edit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
+  border-left: 3px solid var(--vscode-textLink-foreground, var(--vscode-focusBorder, #3794ff));
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+}
+.edit-card.is-applied {
+  border-left-color: var(--vscode-testing-iconPassed, var(--vscode-terminal-ansiGreen, #3fb950));
+}
+.edit-card.is-discarded {
+  border-left-color: var(--vscode-descriptionForeground);
+  opacity: 0.8;
+}
+.edit-card.is-error {
+  border-left-color: var(--vscode-inputValidation-errorBorder, var(--vscode-editorError-foreground, #be1100));
+}
+.edit-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.edit-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.edit-card-badge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--vscode-badge-background, var(--vscode-button-background));
+  color: var(--vscode-badge-foreground, var(--vscode-button-foreground, #ffffff));
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+.edit-card-title {
+  overflow: hidden;
+  color: var(--vscode-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.edit-card-file {
+  overflow: hidden;
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.edit-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.edit-button {
+  padding: 5px 10px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-input-border, transparent));
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.edit-button:hover:not(:disabled) {
+  background: var(--vscode-list-hoverBackground);
+}
+.edit-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.edit-button-primary {
+  border-color: transparent;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.edit-button-primary:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+.edit-card-note {
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.edit-card-success {
+  color: var(--vscode-testing-iconPassed, var(--vscode-terminal-ansiGreen, #3fb950));
+}
+.edit-card-error {
+  color: var(--vscode-errorForeground, var(--vscode-editorError-foreground, #f14c4c));
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .markdown > :first-child {
   margin-top: 0;
@@ -525,6 +640,44 @@ button.context-chip:hover {
   border-top: 1px solid var(--vscode-panel-border, var(--vscode-widget-border, transparent));
   background: var(--vscode-sideBar-background, var(--vscode-editor-background));
 }
+.composer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 920px;
+  margin: 0 auto 7px;
+}
+.mode-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
+  border-radius: 7px;
+  background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+}
+.mode-button {
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.mode-button:hover:not(.is-active) {
+  color: var(--vscode-foreground);
+}
+.mode-button.is-active {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.mode-button:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
 .composer {
   display: flex;
   align-items: flex-end;
@@ -618,7 +771,8 @@ button.context-chip:hover {
 }
 button:focus-visible,
 .suggestion:focus-visible,
-.copy-button:focus-visible {
+.copy-button:focus-visible,
+.edit-button:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: 1px;
 }

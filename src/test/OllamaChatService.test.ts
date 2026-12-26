@@ -2,12 +2,13 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FileContext } from "../chat/FileContext";
 import { OllamaChatService } from "../chat/OllamaChatService";
-import { SYSTEM_PROMPT } from "../chat/PromptBuilder";
+import { EDIT_SYSTEM_PROMPT, SYSTEM_PROMPT } from "../chat/PromptBuilder";
 import {
   createRecordingOllamaClient,
   FakeSettingsProvider,
 } from "./Helpers";
 const fileContext: FileContext = {
+  targetId: "file:///workspace/src/sample.ts",
   name: "sample.ts",
   path: "src/sample.ts",
   languageId: "typescript",
@@ -28,6 +29,7 @@ describe("OllamaChatService", () => {
     await chatService.streamAnswer(
       fileContext,
       "  What does this file do?  ",
+      "ask",
       (contentDelta) => receivedDeltas.push(contentDelta),
       abortController.signal,
     );
@@ -65,12 +67,30 @@ describe("OllamaChatService", () => {
       model: "mimo-v2.6:9b-q4_K_M",
       contextLength: 32768,
     };
-    await chatService.streamAnswer(fileContext, "Summarize", () => undefined);
+    await chatService.streamAnswer(fileContext, "Summarize", "ask", () => undefined);
     deepEqual(recorder.factoryBaseUrls, [
       "http://localhost:11434",
       "http://192.168.1.20:11434",
     ]);
     equal(recorder.requests[0]?.model, "mimo-v2.6:9b-q4_K_M");
     deepEqual(recorder.requests[0]?.options, { num_ctx: 32768 });
+  });
+  it("uses the file edit prompt for edit mode", async () => {
+    const recorder = createRecordingOllamaClient();
+    recorder.setStreamResult(["<updated_file>", "export const answer = 43;\n", "</updated_file>"]);
+    const settingsProvider = new FakeSettingsProvider({
+      baseUrl: "http://localhost:11434",
+      model: "qwen3.5:2b",
+      contextLength: 8192,
+    });
+    const chatService = new OllamaChatService(settingsProvider, recorder.clientFactory);
+    await chatService.streamAnswer(fileContext, "Change 42 to 43.", "edit", () => undefined);
+    const sentRequest = recorder.requests[0];
+    ok(sentRequest);
+    deepEqual(sentRequest.messages[0], { role: "system", content: EDIT_SYSTEM_PROMPT });
+    const userMessage = sentRequest.messages[1];
+    ok(userMessage);
+    ok(userMessage.content.includes("<edit_request>\nChange 42 to 43.\n</edit_request>"));
+    equal(userMessage.content.includes("<user_request>"), false);
   });
 });

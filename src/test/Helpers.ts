@@ -3,6 +3,7 @@ import type {
   PromptAnswerService,
 } from "../chat/AnswerService";
 import type { ChatViewChannel } from "../chat/ChatController";
+import type { FileEditHandler, FileEditRequest } from "../chat/FileEditHandler";
 import {
   summarizeFileContext,
   type ActiveFileProvider,
@@ -19,6 +20,7 @@ import type {
   OllamaModel,
 } from "../ollama/OllamaClient";
 import type {
+  ChatPromptMode,
   ExtensionToWebviewMessage,
   WebviewToExtensionMessage,
 } from "../webview/ChatProtocol";
@@ -51,6 +53,7 @@ export class FakeActiveFileProvider implements ActiveFileProvider {
 export interface AnswerRequest {
   readonly fileContext: FileContext;
   readonly prompt: string;
+  readonly mode: ChatPromptMode;
   readonly onContent: (content: string) => void;
   readonly signal?: AbortSignal;
 }
@@ -64,6 +67,7 @@ export class ControllableAnswerService implements PromptAnswerService, ModelCata
   streamAnswer(
     fileContext: FileContext,
     prompt: string,
+    mode: ChatPromptMode,
     onContent: (content: string) => void,
     signal?: AbortSignal,
   ): Promise<void> {
@@ -71,6 +75,7 @@ export class ControllableAnswerService implements PromptAnswerService, ModelCata
       const request: AnswerRequest = {
         fileContext,
         prompt,
+        mode,
         onContent,
         ...(signal ? { signal } : {}),
       };
@@ -106,6 +111,24 @@ export class ControllableAnswerService implements PromptAnswerService, ModelCata
       throw this.listModelsError;
     }
     return this.availableModels;
+  }
+}
+export class FakeFileEditHandler implements FileEditHandler {
+  readonly appliedEdits: FileEditRequest[] = [];
+  readonly diffRequests: FileEditRequest[] = [];
+  applyError: unknown;
+  diffError: unknown;
+  async applyFileEdit(request: FileEditRequest): Promise<void> {
+    if (this.applyError !== undefined) {
+      throw this.applyError;
+    }
+    this.appliedEdits.push(request);
+  }
+  async openFileEditDiff(request: FileEditRequest): Promise<void> {
+    if (this.diffError !== undefined) {
+      throw this.diffError;
+    }
+    this.diffRequests.push(request);
   }
 }
 export class RecordingChatView implements ChatViewChannel {
@@ -177,9 +200,13 @@ export function createRecordingOllamaClient(): RecordingOllamaClient {
 export function createValidWebviewMessages(): readonly WebviewToExtensionMessage[] {
   return [
     { type: "ready" },
-    { type: "sendPrompt", prompt: "Explain this file" },
+    { type: "sendPrompt", prompt: "Explain this file", mode: "ask" },
+    { type: "sendPrompt", prompt: "Add error handling", mode: "edit" },
     { type: "stopGeneration" },
     { type: "clearConversation" },
+    { type: "applyFileEdit", editId: "edit-1" },
+    { type: "discardFileEdit", editId: "edit-1" },
+    { type: "openFileEditDiff", editId: "edit-1" },
     { type: "selectModel" },
     { type: "openSettings" },
     { type: "openExternal", url: "https://example.com" },

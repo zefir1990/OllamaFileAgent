@@ -1,8 +1,8 @@
 {
   "name": "ollama-file-agent",
   "displayName": "Ollama File Agent",
-  "description": "Send the entire active file and your prompt to a configurable Ollama model and read the streamed answer in a chat view in the sidebar.",
-  "version": "0.3.0",
+  "description": "Ask a local Ollama model about the active file or propose and apply edits to it from a chat view in the sidebar.",
+  "version": "0.4.0",
   "publisher": "zefir1990",
   "license": "MIT",
   "repository": {

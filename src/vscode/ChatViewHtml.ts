@@ -78,18 +78,20 @@ export function createChatWebviewHtml(webview: Webview, extensionUri: Uri): stri
             <path d="M13 8.5l2 2-2 2"></path>
           </svg>
         </div>
-        <h2 class="empty-title">Ask about the file you are editing</h2>
-        <p class="empty-description">Your prompt and the complete contents of <span id="empty-file-name" class="empty-file">the active file</span> are sent to your configured Ollama model. The streamed answer appears here.</p>
-        <div class="suggestions" aria-label="Suggested prompts">
-          <button class="suggestion" type="button" data-prompt="Explain what this file does." disabled>Explain this file</button>
-          <button class="suggestion" type="button" data-prompt="Find bugs, edge cases, and risky assumptions in this file." disabled>Find bugs and edge cases</button>
-          <button class="suggestion" type="button" data-prompt="Suggest concrete improvements to this file and explain why they help." disabled>Suggest improvements</button>
-        </div>
+        <h2 id="empty-title" class="empty-title">Ask about the file you are editing</h2>
+        <p id="empty-description" class="empty-description">Your prompt and the complete contents of the active file are sent to your configured Ollama model. The streamed answer appears here.</p>
+        <div id="suggestions" class="suggestions" aria-label="Suggested prompts"></div>
       </section>
       <div id="message-list" class="message-list"></div>
     </main>
     <div id="notice" class="notice" role="alert" hidden></div>
     <footer class="composer-area">
+      <div class="composer-toolbar">
+        <div class="mode-switch" role="group" aria-label="Prompt mode">
+          <button id="ask-mode-button" class="mode-button is-active" type="button" aria-pressed="true" title="Ask questions about the open file">Ask</button>
+          <button id="edit-mode-button" class="mode-button" type="button" aria-pressed="false" title="Ask Ollama to propose an edit for the open file">Edit file</button>
+        </div>
+      </div>
       <div class="composer">
         <textarea id="prompt-input" rows="1" placeholder="Open a file to ask a question..." aria-label="Prompt" disabled></textarea>
         <button id="send-button" class="send-button" type="button" title="Send prompt (Enter)" aria-label="Send prompt" disabled>
@@ -97,7 +99,7 @@ export function createChatWebviewHtml(webview: Webview, extensionUri: Uri): stri
             <path d="M22 2L11 13"></path>
             <path d="M22 2l-7 20-4-9-9-4z"></path>
           </svg>
-          <span>Send</span>
+          <span id="send-button-label">Send</span>
         </button>
         <button id="stop-button" class="stop-button" type="button" title="Stop generating" aria-label="Stop generating" hidden>
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

@@ -3,9 +3,10 @@ import type {
   OllamaChatClientFactory,
   OllamaModel,
 } from "../ollama/OllamaClient";
+import type { ChatPromptMode } from "../webview/ChatProtocol";
 import type { ModelCatalog, PromptAnswerService } from "./AnswerService";
 import type { FileContext } from "./FileContext";
-import { buildChatMessages } from "./PromptBuilder";
+import { buildChatMessages, buildFileEditMessages } from "./PromptBuilder";
 export class OllamaChatService implements PromptAnswerService, ModelCatalog {
   constructor(
     private readonly settingsProvider: AgentSettingsProvider,
@@ -14,12 +15,16 @@ export class OllamaChatService implements PromptAnswerService, ModelCatalog {
   async streamAnswer(
     fileContext: FileContext,
     prompt: string,
+    mode: ChatPromptMode,
     onContent: (content: string) => void,
     signal?: AbortSignal,
   ): Promise<void> {
     const settings = this.settingsProvider.getSettings();
     const client = this.clientFactory(settings.baseUrl);
-    const messages = buildChatMessages(fileContext, prompt);
+    const messages =
+      mode === "edit"
+        ? buildFileEditMessages(fileContext, prompt)
+        : buildChatMessages(fileContext, prompt);
     await client.streamChat(
       {
         model: settings.model.trim(),
