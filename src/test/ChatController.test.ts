@@ -33,6 +33,7 @@ const defaultSettings: AgentSettings = {
   baseUrl: "http://localhost:11434",
   model: "qwen3.5:2b",
   contextLength: 8192,
+  autoApplyEdits: false,
 };
 interface ControllerFixture {
   readonly answerService: ControllableAnswerService;
@@ -106,6 +107,7 @@ describe("ChatController", () => {
       baseUrl: "http://localhost:11434",
       model: "mimo-v2.6:9b-q4_K_M",
       contextLength: 16384,
+      autoApplyEdits: false,
     });
     noFileFixture.controller.processMessage({ type: "ready" });
     const noFileHydrate = noFileFixture.view.ofType("hydrate")[0];
@@ -131,6 +133,7 @@ describe("ChatController", () => {
       baseUrl: "http://localhost:11434",
       model: "   ",
       contextLength: 8192,
+      autoApplyEdits: false,
     });
     noModelFixture.controller.submitPrompt("Explain this file");
     equal(noModelFixture.answerService.requests.length, 0);
@@ -302,6 +305,7 @@ describe("ChatController", () => {
       baseUrl: "http://192.168.1.20:11434",
       model: "mimo-v2.6:9b-q4_K_M",
       contextLength: 16384,
+      autoApplyEdits: false,
     };
     fixture.controller.notifySessionChanged();
     const sessionEvent = fixture.view.ofType("sessionChanged")[0];
@@ -353,6 +357,49 @@ describe("ChatController", () => {
     equal(appliedEdit.languageId, "typescript");
     equal(appliedEdit.originalContent, sampleFile.content);
     equal(appliedEdit.proposedContent, "export const answer = 43;\n");
+  });
+  it("applies a proposed edit automatically when autoApplyEdits is enabled", async () => {
+    const fixture = createFixture(sampleFile, {
+      ...defaultSettings,
+      autoApplyEdits: true,
+    });
+    const proposedMessage = await completeEditRequest(
+      fixture,
+      "<updated_file>\nexport const answer = 43;\n</updated_file>",
+    );
+    const editView = proposedMessage.proposedEdit;
+    ok(editView);
+    equal(editView.status, "applied");
+    equal(editView.error, undefined);
+    equal(fixture.fileEditHandler.appliedEdits.length, 1);
+    const appliedEdit = fixture.fileEditHandler.appliedEdits[0];
+    ok(appliedEdit);
+    equal(appliedEdit.id, editView.id);
+    equal(appliedEdit.proposedContent, "export const answer = 43;\n");
+    const editStatuses = fixture.view
+      .ofType("messageUpdated")
+      .map((event) => event.message.proposedEdit?.status)
+      .filter((status) => status !== undefined);
+    deepEqual(editStatuses, ["pending", "applying", "applied"]);
+  });
+  it("reports automatic apply failures when autoApplyEdits is enabled", async () => {
+    const fixture = createFixture(sampleFile, {
+      ...defaultSettings,
+      autoApplyEdits: true,
+    });
+    fixture.fileEditHandler.applyError = new Error("The file changed after this edit was proposed.");
+    const proposedMessage = await completeEditRequest(
+      fixture,
+      "<updated_file>\nexport const answer = 43;\n</updated_file>",
+    );
+    const editView = proposedMessage.proposedEdit;
+    ok(editView);
+    equal(editView.status, "error");
+    equal(
+      editView.error,
+      "The file changed after this edit was proposed.",
+    );
+    equal(fixture.fileEditHandler.appliedEdits.length, 0);
   });
   it("supports a fenced code block fallback when proposing an edit", async () => {
     const fixture = createFixture();

@@ -23,7 +23,7 @@ node --check media/chat.js
 ```
 
 - `npm test` compiles TypeScript and runs all unit tests. Run it after behavior changes.
-- `npm run package` runs the prepublish compile and produces `ollama-file-agent-0.4.0.vsix`.
+- `npm run package` runs the prepublish compile and produces `ollama-file-agent-0.5.0.vsix`.
 - Git is available at `C:\git\cmd\git.exe` and may not be on `PATH`.
 - Always verify changes with the native tools above before reporting completion.
 
@@ -38,7 +38,7 @@ node --check media/chat.js
 - `src/chat/FileContext.ts` - file context including the opaque target document id, file summary, and active file provider abstractions. Must not import `vscode`.
 - `src/chat/AnswerService.ts` - segregated interfaces for prompt answering and model listing.
 - `src/ollama/OllamaClient.ts` - Ollama HTTP and NDJSON streaming client. Must not import `vscode`.
-- `src/config/AgentSettings.ts` - setting names, defaults, context length normalization, and settings provider interfaces. Must not import `vscode`.
+- `src/config/AgentSettings.ts` - setting names, defaults, context length normalization, auto-apply flag, and settings provider interfaces. Must not import `vscode`.
 - `src/config/ConfigurationService.ts` - VS Code configuration reads and model persistence.
 - `src/vscode/ActiveDocumentTracker.ts` - tracks the active or most recently active text document.
 - `src/vscode/ChatSidebarViewProvider.ts` - left sidebar webview view resolution, focus command, webview-to-extension message routing, and view lifecycle.
@@ -68,7 +68,8 @@ Keep core chat, prompt, and Ollama logic free of `vscode` imports so it stays un
 ## Behavioral Invariants
 
 - Every prompt sends the entire active file content read at send time, including unsaved changes. Never switch to sending only a selection.
-- The model, server URL, and context window come from `ollamaFileAgent.model`, `ollamaFileAgent.baseUrl`, and `ollamaFileAgent.contextLength`.
+- The model, server URL, context window, and confirmation behavior come from `ollamaFileAgent.model`, `ollamaFileAgent.baseUrl`, `ollamaFileAgent.contextLength`, and `ollamaFileAgent.autoApplyEdits`.
+- `ollamaFileAgent.autoApplyEdits` is a boolean checkbox setting labeled **Apply edits to file without confirmation**, defaulting to `false`.
 - Send `options.num_ctx` with every chat request from the normalized context length setting. Do not hardcode a context window in the client or service.
 - Keep the default context length at `8192` and reject values below `512` by falling back to the default.
 - Keep the Activity Bar container id `ollamaFileAgent` and webview view id `ollamaFileAgent.chatView` in sync with `package.json` and `CHAT_VIEW_ID` in `ChatSidebarViewProvider.ts`.
@@ -78,7 +79,8 @@ Keep core chat, prompt, and Ollama logic free of `vscode` imports so it stays un
 - A rejected prompt must notify the webview so the input can be restored.
 - Stream Ollama `/api/chat` responses with `stream: true`. In Ask mode display incremental chunks; in Edit mode accumulate the response without posting raw deltas to the chat.
 - Edit mode must use the edit system prompt asking for the complete file in `<updated_file>` tags, parse it with `FileEditParser`, and present a proposed edit card rather than applying automatically.
-- Never write a proposed edit to the file without an explicit user Apply action. Provide View diff and Discard actions, and never auto-save after applying.
+- By default, never write a proposed edit to the file without an explicit user Apply action. Provide View diff and Discard actions, and never auto-save after applying.
+- When `ollamaFileAgent.autoApplyEdits` is true, apply a newly proposed edit immediately after creating its card, using the same `applyFileEdit` path so stale-file checks, applying/applied/error states, and Undo behavior stay identical. Ask mode is unaffected.
 - Apply edits only to the document captured in `FileContext.targetId` when the proposal was created, using a full-file `WorkspaceEdit` replacement so VS Code Undo can revert it.
 - Before applying an edit, verify the target document still matches the proposal's original content. If it changed, refuse with an actionable stale-edit error and let the user dismiss the proposal.
 - Track proposed edit states as pending, applying, applied, discarded, or error. `clearConversation` must discard pending proposals without modifying files, and pending proposals must survive view detach and hydration.
@@ -103,7 +105,7 @@ Keep core chat, prompt, and Ollama logic free of `vscode` imports so it stays un
 - Use fakes and dependency injection instead of importing `vscode` in tests. `FakeFileEditHandler` records applied edits and diff requests without touching files.
 - Cover success, validation failure, API failure, cancellation, and state-reset paths when changing controller behavior.
 - For stream parsing changes, cover chunk boundaries, UTF-8 multi-byte splits, final lines without newlines, API errors, malformed JSON, abort errors, and empty answers.
-- For edit changes, cover proposed edit creation, apply, discard, diff, apply failure, stale-file handling, incomplete responses, stopped edit generation, conversation clearing, and edit mode prompt selection.
+- For edit changes, cover proposed edit creation, apply, discard, diff, apply failure, stale-file handling, auto-apply success and failure, incomplete responses, stopped edit generation, conversation clearing, and edit mode prompt selection.
 - For `FileEditParser` changes, cover tag extraction, fenced block fallback, raw fallback, code fences inside Markdown content, CRLF and LF files, trailing newline preservation, and invalid responses.
 - Validate `media/chat.js` syntax with `node --check media/chat.js` after edits.
 - Real Ollama integration checks are optional and require a running server and installed model. End-to-end edit flows can also be checked against a local mock Ollama HTTP server.

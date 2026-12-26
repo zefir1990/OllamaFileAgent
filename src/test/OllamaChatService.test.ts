@@ -22,6 +22,7 @@ describe("OllamaChatService", () => {
       baseUrl: "http://localhost:11434/",
       model: "  qwen3.5:2b  ",
       contextLength: 16384,
+      autoApplyEdits: false,
     });
     const chatService = new OllamaChatService(settingsProvider, recorder.clientFactory);
     const receivedDeltas: string[] = [];
@@ -58,6 +59,7 @@ describe("OllamaChatService", () => {
       baseUrl: "http://localhost:11434",
       model: "qwen3.5:2b",
       contextLength: 8192,
+      autoApplyEdits: false,
     });
     const chatService = new OllamaChatService(settingsProvider, recorder.clientFactory);
     const models = await chatService.listAvailableModels();
@@ -66,6 +68,7 @@ describe("OllamaChatService", () => {
       baseUrl: "http://192.168.1.20:11434",
       model: "mimo-v2.6:9b-q4_K_M",
       contextLength: 32768,
+      autoApplyEdits: false,
     };
     await chatService.streamAnswer(fileContext, "Summarize", "ask", () => undefined);
     deepEqual(recorder.factoryBaseUrls, [
@@ -82,6 +85,7 @@ describe("OllamaChatService", () => {
       baseUrl: "http://localhost:11434",
       model: "qwen3.5:2b",
       contextLength: 8192,
+      autoApplyEdits: false,
     });
     const chatService = new OllamaChatService(settingsProvider, recorder.clientFactory);
     await chatService.streamAnswer(fileContext, "Change 42 to 43.", "edit", () => undefined);

@@ -9,7 +9,8 @@ Ollama File Agent is a Visual Studio Code extension that sends the entire file y
 - Uses the model configured in `ollamaFileAgent.model`, the server configured in `ollamaFileAgent.baseUrl`, and the context window configured in `ollamaFileAgent.contextLength`.
 - **Ask** mode streams Markdown-rendered answers with labeled code blocks and one-click code copying.
 - **Edit file** mode asks Ollama for a complete updated version of the active file and shows it as a proposed edit card.
-- Review proposed edits with **Apply to file**, **View diff**, and **Discard**. Changes are written only when you click Apply, and VS Code Undo can revert them.
+- Review proposed edits with **Apply to file**, **View diff**, and **Discard**. By default changes are written only when you click Apply, and VS Code Undo can revert them.
+- Optional **Apply edits to file without confirmation** checkbox (`ollamaFileAgent.autoApplyEdits`) applies proposed edits automatically as soon as Ollama returns them; VS Code Undo can still revert them.
 - Refuses to apply a proposed edit if the file changed after the proposal was created, protecting newer edits.
 - Lets you stop generation, start a new chat, and keep the last active file attached even while the chat view has focus.
 - Lets you pick an installed Ollama model from a quick pick list with **Ollama File Agent: Select Model**.
@@ -44,7 +45,7 @@ The chat header shows the file that will be sent and the model that will answer.
 3. Describe the change you want, for example `Fix add so it returns the sum of left and right`, and press `Enter`.
 4. Ollama returns a proposed edit for the file captured when you sent the prompt. The chat shows a **Proposed file edit** card.
 5. Use **View diff** to compare the current file with the proposed version.
-6. Click **Apply to file** to replace the file contents with the proposed version, or **Discard** to leave the file untouched.
+6. Click **Apply to file** to replace the file contents with the proposed version, or **Discard** to leave the file untouched. If **Apply edits to file without confirmation** is enabled in settings, the proposal is applied automatically instead and the card shows that it was applied.
 
 Applying an edit uses a VS Code workspace edit, so the file becomes dirty and the change can be reverted with Undo in the editor. The extension does not save the file automatically.
 
@@ -59,8 +60,9 @@ The model is instructed to return the complete updated file inside `<updated_fil
 | `ollamaFileAgent.model` | `qwen3.5:2b` | Ollama model used to answer prompts. |
 | `ollamaFileAgent.baseUrl` | `http://localhost:11434` | Base URL of the Ollama server. If no protocol is provided, `http://` is used. |
 | `ollamaFileAgent.contextLength` | `8192` | Context window size in tokens sent to Ollama as `options.num_ctx`. Minimum `512`. |
+| `ollamaFileAgent.autoApplyEdits` | `false` | **Apply edits to file without confirmation.** When enabled, proposed edits in Edit file mode are applied automatically instead of waiting for **Apply to file**. |
 
-Run **Ollama File Agent: Select Model** to query the models installed on your Ollama server and save your choice to the extension configuration. You can also edit the settings from the Settings UI or open them with the sliders button in the chat header.
+Run **Ollama File Agent: Select Model** to query the models installed on your Ollama server and save your choice to the extension configuration. You can also edit the settings from the Settings UI or open them with the sliders button in the chat header. In the Settings UI, `ollamaFileAgent.autoApplyEdits` is shown as the **Apply edits to file without confirmation** checkbox.
 
 ### Context Window
 
@@ -100,7 +102,7 @@ npm install
 npm run compile
 npm test
 npm run package
-code --install-extension .\ollama-file-agent-0.4.0.vsix
+code --install-extension .\ollama-file-agent-0.5.0.vsix
 ```
 
 Press `F5` in Visual Studio Code to launch an Extension Development Host with this extension loaded.

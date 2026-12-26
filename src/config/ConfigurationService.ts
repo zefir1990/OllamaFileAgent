@@ -1,8 +1,10 @@
 import { ConfigurationTarget, window, workspace } from "vscode";
 import {
+  AUTO_APPLY_EDITS_SETTING,
   BASE_URL_SETTING,
   CONFIGURATION_SECTION,
   CONTEXT_LENGTH_SETTING,
+  DEFAULT_AUTO_APPLY_EDITS,
   DEFAULT_BASE_URL,
   DEFAULT_CONTEXT_LENGTH,
   DEFAULT_MODEL,
@@ -20,10 +22,15 @@ export class ConfigurationService implements AgentSettingsProvider {
       CONTEXT_LENGTH_SETTING,
       DEFAULT_CONTEXT_LENGTH,
     );
+    const configuredAutoApplyEdits = configuration.get<boolean>(
+      AUTO_APPLY_EDITS_SETTING,
+      DEFAULT_AUTO_APPLY_EDITS,
+    );
     return {
       baseUrl: configuredBaseUrl.length > 0 ? configuredBaseUrl : DEFAULT_BASE_URL,
       model: configuredModel,
       contextLength: normalizeContextLength(configuredContextLength),
+      autoApplyEdits: configuredAutoApplyEdits === true,
     };
   }
   async setModel(modelName: string): Promise<void> {

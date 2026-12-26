@@ -2,7 +2,7 @@
   "name": "ollama-file-agent",
   "displayName": "Ollama File Agent",
   "description": "Ask a local Ollama model about the active file or propose and apply edits to it from a chat view in the sidebar.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "publisher": "zefir1990",
   "license": "MIT",
   "repository": {
@@ -90,6 +90,11 @@
           "default": 8192,
           "minimum": 512,
           "description": "Context window size in tokens sent to Ollama as options.num_ctx for each request. Increase it for large files; larger values use more RAM or GPU memory."
+        },
+        "ollamaFileAgent.autoApplyEdits": {
+          "type": "boolean",
+          "default": false,
+          "description": "Apply edits to file without confirmation. When enabled, edits proposed in Edit file mode are written automatically instead of waiting for Apply to file; VS Code Undo can still revert them."
         }
       }
     }

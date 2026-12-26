@@ -1,5 +1,10 @@
 # Change Log
 
+## 0.5.0
+
+- Added the `ollamaFileAgent.autoApplyEdits` checkbox setting: **Apply edits to file without confirmation**.
+- When enabled, proposed edits in Edit file mode are applied automatically through the same stale-file check, diff-capable lifecycle, and Undo support without requiring **Apply to file**.
+
 ## 0.4.0
 
 - Added **Edit file** mode that asks Ollama to rewrite the complete active file from a user prompt.

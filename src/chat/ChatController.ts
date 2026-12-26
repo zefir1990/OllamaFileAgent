@@ -257,6 +257,9 @@ export class ChatController {
     assistantMessage.content = "";
     assistantMessage.status = "complete";
     this.postMessageUpdated(assistantMessage);
+    if (this.settingsProvider.getSettings().autoApplyEdits) {
+      void this.applyFileEdit(editId);
+    }
   }
   private async applyFileEdit(editId: string): Promise<void> {
     const editRecord = this.fileEdits.get(editId);
