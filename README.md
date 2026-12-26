@@ -5,7 +5,7 @@ Ollama File Agent is a Visual Studio Code extension that sends the entire file y
 ## Features
 
 - Sends the complete contents of the active editor file with every prompt, including unsaved changes.
-- Uses the model configured in `ollamaFileAgent.model` and the server configured in `ollamaFileAgent.baseUrl`.
+- Uses the model configured in `ollamaFileAgent.model`, the server configured in `ollamaFileAgent.baseUrl`, and the context window configured in `ollamaFileAgent.contextLength`.
 - Streams answers into a Markdown-rendered chat panel with labeled code blocks and one-click code copying.
 - Lets you stop an answer in progress, start a new chat, and keep the last active file attached even while the chat panel has focus.
 - Lets you pick an installed Ollama model from a quick pick list with **Ollama File Agent: Select Model**.
@@ -38,8 +38,15 @@ The chat header shows the file that will be sent and the model that will answer.
 | --- | --- | --- |
 | `ollamaFileAgent.model` | `qwen3.5:2b` | Ollama model used to answer prompts. |
 | `ollamaFileAgent.baseUrl` | `http://localhost:11434` | Base URL of the Ollama server. If no protocol is provided, `http://` is used. |
+| `ollamaFileAgent.contextLength` | `8192` | Context window size in tokens sent to Ollama as `options.num_ctx`. Minimum `512`. |
 
-Run **Ollama File Agent: Select Model** to query the models installed on your Ollama server and save your choice to the extension configuration. You can also edit both settings from the Settings UI or open them with the sliders button in the chat header.
+Run **Ollama File Agent: Select Model** to query the models installed on your Ollama server and save your choice to the extension configuration. You can also edit the settings from the Settings UI or open them with the sliders button in the chat header.
+
+### Context Window
+
+Every chat request sends `options.num_ctx` set to `ollamaFileAgent.contextLength`, overriding the Ollama server's default context length for requests from this extension. The active header shows the model and its current context size.
+
+If Ollama reports that the prompt is longer than the available context length, increase `ollamaFileAgent.contextLength`, for example to `16384` or `32768`. Larger context windows use more RAM or GPU memory and can slow down generation. The value cannot exceed the maximum context length supported by the selected model.
 
 ## Commands
 
@@ -56,7 +63,7 @@ For each prompt, the extension builds a chat request for Ollama's `/api/chat` en
 - A system message instructing the model to answer from the supplied file and return Markdown.
 - A user message containing the active file's name, path, language, complete text, and your prompt.
 
-The request uses `stream: true`, and the returned newline-delimited JSON chunks are displayed in the chat panel as they arrive. Connection failures, missing models, HTTP errors, and malformed responses are shown directly in the chat panel.
+The request uses `stream: true` and includes `options.num_ctx` from `ollamaFileAgent.contextLength`. The returned newline-delimited JSON chunks are displayed in the chat panel as they arrive. Connection failures, missing models, HTTP errors, context length errors, and malformed responses are shown directly in the chat panel.
 
 If you close and reopen the chat panel, the current conversation is restored in memory. Starting a new chat clears it.
 
@@ -71,7 +78,7 @@ npm install
 npm run compile
 npm test
 npm run package
-code --install-extension .\ollama-file-agent-0.1.0.vsix
+code --install-extension .\ollama-file-agent-0.2.0.vsix
 ```
 
 Press `F5` in Visual Studio Code to launch an Extension Development Host with this extension loaded.

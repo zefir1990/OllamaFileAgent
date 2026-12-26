@@ -4,9 +4,13 @@ export interface OllamaChatMessage {
   readonly role: OllamaChatRole;
   readonly content: string;
 }
+export interface OllamaChatOptions {
+  readonly num_ctx?: number;
+}
 export interface OllamaChatRequest {
   readonly model: string;
   readonly messages: readonly OllamaChatMessage[];
+  readonly options?: OllamaChatOptions;
 }
 export interface OllamaModel {
   readonly name: string;
@@ -98,6 +102,7 @@ export class OllamaHttpClient implements OllamaChatClient {
         model: request.model,
         messages: request.messages,
         stream: true,
+        ...(request.options ? { options: request.options } : {}),
       }),
       ...(signal ? { signal } : {}),
     });

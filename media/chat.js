@@ -20,7 +20,7 @@ const elements = {
 const messageEntries = new Map();
 const pendingRenderEntries = new Set();
 const suggestionButtons = Array.from(document.querySelectorAll(".suggestion"));
-let session = { activeFile: null, model: "", baseUrl: "", isGenerating: false };
+let session = { activeFile: null, model: "", baseUrl: "", contextLength: 0, isGenerating: false };
 let pendingPrompt = "";
 let noticeTimeoutId = 0;
 let renderFrameId = 0;
@@ -175,16 +175,22 @@ function applySession(nextSession) {
     activeFile: safeSession.activeFile || null,
     model: typeof safeSession.model === "string" ? safeSession.model : "",
     baseUrl: typeof safeSession.baseUrl === "string" ? safeSession.baseUrl : "",
+    contextLength: typeof safeSession.contextLength === "number" ? safeSession.contextLength : 0,
     isGenerating: Boolean(safeSession.isGenerating)
   };
   const activeFile = session.activeFile;
+  const contextLabel = session.contextLength > 0 ? ` · ${session.contextLength} ctx` : "";
   elements.modelName.textContent = session.model || "Not configured";
   elements.modelLabel.textContent = session.model
-    ? `Model: ${session.model}`
+    ? `Model: ${session.model}${contextLabel}`
     : "No model selected";
   if (session.model) {
     const endpointDescription = session.baseUrl ? ` at ${session.baseUrl}` : "";
-    elements.modelContext.title = `Using ${session.model}${endpointDescription}. Click to select another model.`;
+    const windowDescription =
+      session.contextLength > 0
+        ? ` with a ${session.contextLength}-token context window`
+        : "";
+    elements.modelContext.title = `Using ${session.model}${endpointDescription}${windowDescription}. Click to select another model.`;
   } else {
     elements.modelContext.title = "Select an Ollama model";
   }

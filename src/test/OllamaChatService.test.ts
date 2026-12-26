@@ -14,12 +14,13 @@ const fileContext: FileContext = {
   content: "export const answer = 42;\n",
 };
 describe("OllamaChatService", () => {
-  it("sends the configured model, full file context, prompt, callback, and abort signal", async () => {
+  it("sends the configured model, context length, full file context, prompt, callback, and abort signal", async () => {
     const recorder = createRecordingOllamaClient();
     recorder.setStreamResult(["Answer ", "text"]);
     const settingsProvider = new FakeSettingsProvider({
       baseUrl: "http://localhost:11434/",
       model: "  qwen3.5:2b  ",
+      contextLength: 16384,
     });
     const chatService = new OllamaChatService(settingsProvider, recorder.clientFactory);
     const receivedDeltas: string[] = [];
@@ -38,6 +39,7 @@ describe("OllamaChatService", () => {
     const sentRequest = recorder.requests[0];
     ok(sentRequest);
     equal(sentRequest.model, "qwen3.5:2b");
+    deepEqual(sentRequest.options, { num_ctx: 16384 });
     equal(sentRequest.messages.length, 2);
     deepEqual(sentRequest.messages[0], { role: "system", content: SYSTEM_PROMPT });
     const userMessage = sentRequest.messages[1];
@@ -53,6 +55,7 @@ describe("OllamaChatService", () => {
     const settingsProvider = new FakeSettingsProvider({
       baseUrl: "http://localhost:11434",
       model: "qwen3.5:2b",
+      contextLength: 8192,
     });
     const chatService = new OllamaChatService(settingsProvider, recorder.clientFactory);
     const models = await chatService.listAvailableModels();
@@ -60,6 +63,7 @@ describe("OllamaChatService", () => {
     settingsProvider.settings = {
       baseUrl: "http://192.168.1.20:11434",
       model: "mimo-v2.6:9b-q4_K_M",
+      contextLength: 32768,
     };
     await chatService.streamAnswer(fileContext, "Summarize", () => undefined);
     deepEqual(recorder.factoryBaseUrls, [
@@ -67,5 +71,6 @@ describe("OllamaChatService", () => {
       "http://192.168.1.20:11434",
     ]);
     equal(recorder.requests[0]?.model, "mimo-v2.6:9b-q4_K_M");
+    deepEqual(recorder.requests[0]?.options, { num_ctx: 32768 });
   });
 });

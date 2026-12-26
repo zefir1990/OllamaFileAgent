@@ -2,7 +2,7 @@
   "name": "ollama-file-agent",
   "displayName": "Ollama File Agent",
   "description": "Send the entire active file and your prompt to a configurable Ollama model and read the streamed answer in a chat panel.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "zefir1990",
   "license": "MIT",
   "repository": {
@@ -66,6 +66,12 @@
           "type": "string",
           "default": "qwen3.5:2b",
           "description": "Ollama model used to answer prompts. Run \"Ollama File Agent: Select Model\" to pick from the models installed on your Ollama server."
+        },
+        "ollamaFileAgent.contextLength": {
+          "type": "integer",
+          "default": 8192,
+          "minimum": 512,
+          "description": "Context window size in tokens sent to Ollama as options.num_ctx for each request. Increase it for large files; larger values use more RAM or GPU memory."
         }
       }
     }

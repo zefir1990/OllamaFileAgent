@@ -1,6 +1,7 @@
 .vscode/**
 .vscode-test/**
 .gitignore
+AGENTS.md
 src/**
 dist/test/**
 **/*.map

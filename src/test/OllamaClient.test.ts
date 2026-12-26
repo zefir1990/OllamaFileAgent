@@ -171,7 +171,26 @@ describe("OllamaHttpClient.streamChat", () => {
     };
     equal(requestBody.model, "qwen3.5:2b");
     equal(requestBody.stream, true);
+    equal("options" in requestBody, false);
     deepEqual(requestBody.messages, sampleRequest.messages);
+  });
+  it("forwards Ollama options such as num_ctx in the request body", async () => {
+    const responseLine = JSON.stringify({
+      message: { role: "assistant", content: "ok" },
+      done: true,
+    });
+    const { fetchFunction, calls } = createFakeFetch(async () =>
+      createStreamResponse([new TextEncoder().encode(`${responseLine}\n`)]),
+    );
+    const client = new OllamaHttpClient("http://localhost:11434", fetchFunction);
+    await client.streamChat(
+      { ...sampleRequest, options: { num_ctx: 16384 } },
+      () => undefined,
+    );
+    const requestBody = JSON.parse(String(calls[0]?.init?.body)) as {
+      readonly options?: { readonly num_ctx?: number };
+    };
+    deepEqual(requestBody.options, { num_ctx: 16384 });
   });
   it("processes a final JSON line that has no trailing newline", async () => {
     const singleLine = JSON.stringify({

@@ -15,6 +15,7 @@ export interface ChatSessionView {
   readonly activeFile: FileSummary | null;
   readonly model: string;
   readonly baseUrl: string;
+  readonly contextLength: number;
   readonly isGenerating: boolean;
 }
 export type ExtensionToWebviewMessage =

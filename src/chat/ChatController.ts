@@ -210,6 +210,7 @@ export class ChatController {
       activeFile: this.activeFileProvider.getActiveFileSummary() ?? null,
       model: settings.model.trim(),
       baseUrl: settings.baseUrl.trim(),
+      contextLength: settings.contextLength,
       isGenerating: this.abortController !== undefined,
     };
   }

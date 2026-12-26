@@ -28,6 +28,7 @@ const otherFile: FileContext = {
 const defaultSettings: AgentSettings = {
   baseUrl: "http://localhost:11434",
   model: "qwen3.5:2b",
+  contextLength: 8192,
 };
 interface ControllerFixture {
   readonly answerService: ControllableAnswerService;
@@ -60,18 +61,21 @@ describe("ChatController", () => {
       activeFile: summarizeFileContext(sampleFile),
       model: "qwen3.5:2b",
       baseUrl: "http://localhost:11434",
+      contextLength: 8192,
       isGenerating: false,
     });
     deepEqual(hydrateMessage.messages, []);
     const noFileFixture = createFixture(null, {
       baseUrl: "http://localhost:11434",
       model: "mimo-v2.6:9b-q4_K_M",
+      contextLength: 16384,
     });
     noFileFixture.controller.processMessage({ type: "ready" });
     const noFileHydrate = noFileFixture.view.ofType("hydrate")[0];
     ok(noFileHydrate);
     equal(noFileHydrate.session.activeFile, null);
     equal(noFileHydrate.session.model, "mimo-v2.6:9b-q4_K_M");
+    equal(noFileHydrate.session.contextLength, 16384);
   });
   it("rejects prompts when no file is open, the prompt is blank, or no model is configured", () => {
     const noFileFixture = createFixture(null);
@@ -89,6 +93,7 @@ describe("ChatController", () => {
     const noModelFixture = createFixture(sampleFile, {
       baseUrl: "http://localhost:11434",
       model: "   ",
+      contextLength: 8192,
     });
     noModelFixture.controller.submitPrompt("Explain this file");
     equal(noModelFixture.answerService.requests.length, 0);
@@ -258,6 +263,7 @@ describe("ChatController", () => {
     fixture.settingsProvider.settings = {
       baseUrl: "http://192.168.1.20:11434",
       model: "mimo-v2.6:9b-q4_K_M",
+      contextLength: 16384,
     };
     fixture.controller.notifySessionChanged();
     const sessionEvent = fixture.view.ofType("sessionChanged")[0];
@@ -266,6 +272,7 @@ describe("ChatController", () => {
       activeFile: summarizeFileContext(otherFile),
       model: "mimo-v2.6:9b-q4_K_M",
       baseUrl: "http://192.168.1.20:11434",
+      contextLength: 16384,
       isGenerating: false,
     });
   });

@@ -21,7 +21,11 @@ export class OllamaChatService implements PromptAnswerService, ModelCatalog {
     const client = this.clientFactory(settings.baseUrl);
     const messages = buildChatMessages(fileContext, prompt);
     await client.streamChat(
-      { model: settings.model.trim(), messages },
+      {
+        model: settings.model.trim(),
+        messages,
+        options: { num_ctx: settings.contextLength },
+      },
       onContent,
       signal,
     );

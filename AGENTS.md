@@ -23,7 +23,7 @@ node --check media/chat.js
 ```
 
 - `npm test` compiles TypeScript and runs all unit tests. Run it after behavior changes.
-- `npm run package` runs the prepublish compile and produces `ollama-file-agent-0.1.0.vsix`.
+- `npm run package` runs the prepublish compile and produces `ollama-file-agent-0.2.0.vsix`.
 - Git is available at `C:\git\cmd\git.exe` and may not be on `PATH`.
 - Always verify changes with the native tools above before reporting completion.
 
@@ -36,7 +36,7 @@ node --check media/chat.js
 - `src/chat/FileContext.ts` - file context, file summary, and active file provider abstractions. Must not import `vscode`.
 - `src/chat/AnswerService.ts` - segregated interfaces for prompt answering and model listing.
 - `src/ollama/OllamaClient.ts` - Ollama HTTP and NDJSON streaming client. Must not import `vscode`.
-- `src/config/AgentSettings.ts` - setting names, defaults, and settings provider interfaces. Must not import `vscode`.
+- `src/config/AgentSettings.ts` - setting names, defaults, context length normalization, and settings provider interfaces. Must not import `vscode`.
 - `src/config/ConfigurationService.ts` - VS Code configuration reads and model persistence.
 - `src/vscode/ActiveDocumentTracker.ts` - tracks the active or most recently active text document.
 - `src/vscode/ChatPanel.ts` - webview panel lifecycle and webview-to-extension message routing.
@@ -65,7 +65,9 @@ Keep core chat, prompt, and Ollama logic free of `vscode` imports so it stays un
 ## Behavioral Invariants
 
 - Every prompt sends the entire active file content read at send time, including unsaved changes. Never switch to sending only a selection.
-- The model and server URL come from `ollamaFileAgent.model` and `ollamaFileAgent.baseUrl`.
+- The model, server URL, and context window come from `ollamaFileAgent.model`, `ollamaFileAgent.baseUrl`, and `ollamaFileAgent.contextLength`.
+- Send `options.num_ctx` with every chat request from the normalized context length setting. Do not hardcode a context window in the client or service.
+- Keep the default context length at `8192` and reject values below `512` by falling back to the default.
 - While the chat webview has focus, retain the last active text editor file; ignore `undefined` active editor events.
 - If no file is open, reject prompts before calling Ollama. If the model is blank, reject prompts with an actionable message.
 - A rejected prompt must notify the webview so the input can be restored.
