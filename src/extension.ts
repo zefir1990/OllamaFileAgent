@@ -13,7 +13,10 @@ import { CONFIGURATION_SECTION } from "./config/AgentSettings";
 import { ConfigurationService } from "./config/ConfigurationService";
 import { OllamaHttpClient } from "./ollama/OllamaClient";
 import { ActiveDocumentTracker } from "./vscode/ActiveDocumentTracker";
-import { ChatPanel } from "./vscode/ChatPanel";
+import {
+  CHAT_VIEW_ID,
+  ChatSidebarViewProvider,
+} from "./vscode/ChatSidebarViewProvider";
 import { ModelSelectionService } from "./vscode/ModelSelectionService";
 export function activate(context: ExtensionContext): void {
   const configurationService = new ConfigurationService();
@@ -28,7 +31,7 @@ export function activate(context: ExtensionContext): void {
     configurationService,
   );
   const modelSelectionService = new ModelSelectionService(chatService, configurationService);
-  const chatPanel = new ChatPanel({
+  const chatSidebarViewProvider = new ChatSidebarViewProvider({
     extensionUri: context.extensionUri,
     controller: chatController,
     actions: {
@@ -45,18 +48,25 @@ export function activate(context: ExtensionContext): void {
   context.subscriptions.push(
     activeDocumentTracker,
     chatController,
-    chatPanel,
+    chatSidebarViewProvider,
+    window.registerWebviewViewProvider(CHAT_VIEW_ID, chatSidebarViewProvider, {
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
     activeDocumentTracker.onDidChange(() => chatController.notifySessionChanged()),
     workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration(CONFIGURATION_SECTION)) {
         chatController.notifySessionChanged();
       }
     }),
-    commands.registerCommand("ollamaFileAgent.openChat", () => {
-      chatPanel.show(true);
+    commands.registerCommand("ollamaFileAgent.openChat", async () => {
+      await chatSidebarViewProvider.show(true);
     }),
     commands.registerCommand("ollamaFileAgent.askAboutActiveFile", async () => {
-      await askAboutActiveFile(activeDocumentTracker, chatPanel, chatController);
+      await askAboutActiveFile(
+        activeDocumentTracker,
+        chatSidebarViewProvider,
+        chatController,
+      );
     }),
     commands.registerCommand("ollamaFileAgent.selectModel", async () => {
       await modelSelectionService.selectModel();
@@ -65,7 +75,7 @@ export function activate(context: ExtensionContext): void {
 }
 async function askAboutActiveFile(
   activeDocumentTracker: ActiveDocumentTracker,
-  chatPanel: ChatPanel,
+  chatSidebarViewProvider: ChatSidebarViewProvider,
   chatController: ChatController,
 ): Promise<void> {
   const activeDocument = activeDocumentTracker.getActiveDocument();
@@ -73,7 +83,7 @@ async function askAboutActiveFile(
     void window.showWarningMessage("Open a file in the editor before asking Ollama about it.");
     return;
   }
-  chatPanel.show(false);
+  await chatSidebarViewProvider.show(false);
   const fileName = basename(activeDocument.fileName) || activeDocument.fileName;
   const prompt = await window.showInputBox({
     title: "Ollama File Agent",

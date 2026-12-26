@@ -1,8 +1,8 @@
 {
   "name": "ollama-file-agent",
   "displayName": "Ollama File Agent",
-  "description": "Send the entire active file and your prompt to a configurable Ollama model and read the streamed answer in a chat panel.",
-  "version": "0.2.0",
+  "description": "Send the entire active file and your prompt to a configurable Ollama model and read the streamed answer in a chat view in the sidebar.",
+  "version": "0.3.0",
   "publisher": "zefir1990",
   "license": "MIT",
   "repository": {
@@ -25,6 +25,24 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "ollamaFileAgent",
+          "title": "Ollama File Agent",
+          "icon": "media/activity-bar-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "ollamaFileAgent": [
+        {
+          "type": "webview",
+          "id": "ollamaFileAgent.chatView",
+          "name": "Chat"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "ollamaFileAgent.openChat",
