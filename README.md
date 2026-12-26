@@ -1,0 +1,89 @@
+# Ollama File Agent
+
+Ollama File Agent is a Visual Studio Code extension that sends the entire file you are editing, together with your prompt, to a local Ollama model. The answer streams into a dedicated chat panel beside the editor.
+
+## Features
+
+- Sends the complete contents of the active editor file with every prompt, including unsaved changes.
+- Uses the model configured in `ollamaFileAgent.model` and the server configured in `ollamaFileAgent.baseUrl`.
+- Streams answers into a Markdown-rendered chat panel with labeled code blocks and one-click code copying.
+- Lets you stop an answer in progress, start a new chat, and keep the last active file attached even while the chat panel has focus.
+- Lets you pick an installed Ollama model from a quick pick list with **Ollama File Agent: Select Model**.
+- Opens a quick prompt input from the editor title bar with **Ollama File Agent: Ask About Active File**.
+
+## Requirements
+
+- Visual Studio Code 1.95 or newer.
+- A running [Ollama](https://ollama.com/) server. The default server URL is `http://localhost:11434`.
+- At least one installed Ollama model, such as `qwen3.5:2b`:
+
+```powershell
+ollama pull qwen3.5:2b
+```
+
+## Getting Started
+
+1. Open a file in the editor.
+2. Open the chat panel in one of these ways:
+   - Run **Ollama File Agent: Open Chat** from the Command Palette.
+   - Click the chat icon in the editor title bar to run **Ollama File Agent: Ask About Active File**.
+   - Run **Ollama File Agent: Ask About Active File** from the Command Palette and type a prompt.
+3. Type a prompt in the chat panel and press `Enter` (use `Shift+Enter` for a new line).
+
+The chat header shows the file that will be sent and the model that will answer. The entire file is read again each time you send a prompt, so edits and unsaved changes are included.
+
+## Settings
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `ollamaFileAgent.model` | `qwen3.5:2b` | Ollama model used to answer prompts. |
+| `ollamaFileAgent.baseUrl` | `http://localhost:11434` | Base URL of the Ollama server. If no protocol is provided, `http://` is used. |
+
+Run **Ollama File Agent: Select Model** to query the models installed on your Ollama server and save your choice to the extension configuration. You can also edit both settings from the Settings UI or open them with the sliders button in the chat header.
+
+## Commands
+
+| Command | Description |
+| --- | --- |
+| **Ollama File Agent: Open Chat** | Opens or reveals the chat panel and focuses the prompt input. |
+| **Ollama File Agent: Ask About Active File** | Opens the chat panel and asks for a prompt in a quick input box. |
+| **Ollama File Agent: Select Model** | Lists the models installed on the configured Ollama server and updates `ollamaFileAgent.model`. |
+
+## How It Works
+
+For each prompt, the extension builds a chat request for Ollama's `/api/chat` endpoint with:
+
+- A system message instructing the model to answer from the supplied file and return Markdown.
+- A user message containing the active file's name, path, language, complete text, and your prompt.
+
+The request uses `stream: true`, and the returned newline-delimited JSON chunks are displayed in the chat panel as they arrive. Connection failures, missing models, HTTP errors, and malformed responses are shown directly in the chat panel.
+
+If you close and reopen the chat panel, the current conversation is restored in memory. Starting a new chat clears it.
+
+## Privacy
+
+The extension talks only to the Ollama server you configure. The active file and your prompt are sent to that server. Nothing is sent to any other service by this extension.
+
+## Development
+
+```powershell
+npm install
+npm run compile
+npm test
+npm run package
+code --install-extension .\ollama-file-agent-0.1.0.vsix
+```
+
+Press `F5` in Visual Studio Code to launch an Extension Development Host with this extension loaded.
+
+Project conventions and architecture notes for AI coding agents are documented in [AGENTS.md](AGENTS.md).
+
+The source is organized into:
+
+- `src/chat` - prompt construction, Ollama service, and conversation controller.
+- `src/ollama` - streaming HTTP client for the Ollama API.
+- `src/config` - extension settings.
+- `src/vscode` - active file tracking, chat panel, webview HTML, and model selection.
+- `src/webview` - message protocol shared with the webview script.
+- `media` - chat panel stylesheet and browser script.
+- `src/test` - unit tests for the core behavior.

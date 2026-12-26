@@ -1,0 +1,86 @@
+{
+  "name": "ollama-file-agent",
+  "displayName": "Ollama File Agent",
+  "description": "Send the entire active file and your prompt to a configurable Ollama model and read the streamed answer in a chat panel.",
+  "version": "0.1.0",
+  "publisher": "zefir1990",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zefir1990/OllamaFileAgent.git"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Machine Learning",
+    "Other"
+  ],
+  "keywords": [
+    "ollama",
+    "ai",
+    "chat",
+    "local llm",
+    "code assistant"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "ollamaFileAgent.openChat",
+        "title": "Open Chat",
+        "category": "Ollama File Agent",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "ollamaFileAgent.askAboutActiveFile",
+        "title": "Ask About Active File",
+        "category": "Ollama File Agent",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "ollamaFileAgent.selectModel",
+        "title": "Select Model",
+        "category": "Ollama File Agent",
+        "icon": "$(list-selection)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "ollamaFileAgent.askAboutActiveFile",
+          "when": "resourceScheme == file || resourceScheme == untitled",
+          "group": "navigation@90"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Ollama File Agent",
+      "properties": {
+        "ollamaFileAgent.baseUrl": {
+          "type": "string",
+          "default": "http://localhost:11434",
+          "description": "Base URL of the Ollama server. If no protocol is provided, http:// is used."
+        },
+        "ollamaFileAgent.model": {
+          "type": "string",
+          "default": "qwen3.5:2b",
+          "description": "Ollama model used to answer prompts. Run \"Ollama File Agent: Select Model\" to pick from the models installed on your Ollama server."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test dist/test",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "1.95.0",
+    "@vscode/vsce": "^4.1.1",
+    "typescript": "^7.1.2"
+  }
+}
