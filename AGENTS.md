@@ -36,11 +36,13 @@ node --check media/chat.js
 - `src/chat/FileEditHandler.ts` - interfaces for applying a proposed file edit and opening its diff preview. Must not import `vscode`.
 - `src/chat/OllamaChatService.ts` - selects the ask or edit prompt by mode and connects answering and model listing to a configured Ollama client factory. Must not import `vscode`.
 - `src/chat/FileContext.ts` - file context including the opaque target document id, file summary, and active file provider abstractions. Must not import `vscode`.
+- `src/chat/RootAgentsMd.ts` - provider interface for reading the project root `AGENTS.md` instructions. Must not import `vscode`.
 - `src/chat/AnswerService.ts` - segregated interfaces for prompt answering and model listing.
 - `src/ollama/OllamaClient.ts` - Ollama HTTP and NDJSON streaming client. Must not import `vscode`.
-- `src/config/AgentSettings.ts` - setting names, defaults, context length normalization, auto-apply flag, and settings provider interfaces. Must not import `vscode`.
+- `src/config/AgentSettings.ts` - setting names, defaults, context length normalization, auto-apply and root AGENTS.md flags, and settings provider interfaces. Must not import `vscode`.
 - `src/config/ConfigurationService.ts` - VS Code configuration reads and model persistence.
 - `src/vscode/ActiveDocumentTracker.ts` - tracks the active or most recently active text document.
+- `src/vscode/WorkspaceRootAgentsMdProvider.ts` - reads `AGENTS.md` from the workspace folder root of the active file.
 - `src/vscode/ChatSidebarViewProvider.ts` - left sidebar webview view resolution, focus command, webview-to-extension message routing, and view lifecycle.
 - `src/vscode/FileEditService.ts` - applies proposed edits through `WorkspaceEdit` with stale-content checks, opens `vscode.diff` previews through a read-only content provider, and keeps the target document open and unsaved.
 - `src/vscode/ChatViewHtml.ts` - generates the webview HTML with CSP and nonce, including the Ask/Edit file mode switch.
@@ -68,8 +70,9 @@ Keep core chat, prompt, and Ollama logic free of `vscode` imports so it stays un
 ## Behavioral Invariants
 
 - Every prompt sends the entire active file content read at send time, including unsaved changes. Never switch to sending only a selection.
-- The model, server URL, context window, and confirmation behavior come from `ollamaFileAgent.model`, `ollamaFileAgent.baseUrl`, `ollamaFileAgent.contextLength`, and `ollamaFileAgent.autoApplyEdits`.
+- The model, server URL, context window, confirmation behavior, and root AGENTS.md inclusion come from `ollamaFileAgent.model`, `ollamaFileAgent.baseUrl`, `ollamaFileAgent.contextLength`, `ollamaFileAgent.autoApplyEdits`, and `ollamaFileAgent.useRootAgentsMd`.
 - `ollamaFileAgent.autoApplyEdits` is a boolean checkbox setting labeled **Apply edits to file without confirmation**, defaulting to `false`.
+- `ollamaFileAgent.useRootAgentsMd` is a boolean checkbox setting labeled **Use root AGENTS.md**, defaulting to `false`. When enabled, include the workspace root `AGENTS.md` contents, if the file exists, in the system prompt for Ask and Edit file modes.
 - Send `options.num_ctx` with every chat request from the normalized context length setting. Do not hardcode a context window in the client or service.
 - Keep the default context length at `8192` and reject values below `512` by falling back to the default.
 - Keep the Activity Bar container id `ollamaFileAgent` and webview view id `ollamaFileAgent.chatView` in sync with `package.json` and `CHAT_VIEW_ID` in `ChatSidebarViewProvider.ts`.

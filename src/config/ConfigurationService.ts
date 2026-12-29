@@ -8,8 +8,10 @@ import {
   DEFAULT_BASE_URL,
   DEFAULT_CONTEXT_LENGTH,
   DEFAULT_MODEL,
+  DEFAULT_USE_ROOT_AGENTS_MD,
   MODEL_SETTING,
   normalizeContextLength,
+  USE_ROOT_AGENTS_MD_SETTING,
   type AgentSettings,
   type AgentSettingsProvider,
 } from "./AgentSettings";
@@ -26,11 +28,16 @@ export class ConfigurationService implements AgentSettingsProvider {
       AUTO_APPLY_EDITS_SETTING,
       DEFAULT_AUTO_APPLY_EDITS,
     );
+    const configuredUseRootAgentsMd = configuration.get<boolean>(
+      USE_ROOT_AGENTS_MD_SETTING,
+      DEFAULT_USE_ROOT_AGENTS_MD,
+    );
     return {
       baseUrl: configuredBaseUrl.length > 0 ? configuredBaseUrl : DEFAULT_BASE_URL,
       model: configuredModel,
       contextLength: normalizeContextLength(configuredContextLength),
       autoApplyEdits: configuredAutoApplyEdits === true,
+      useRootAgentsMd: configuredUseRootAgentsMd === true,
     };
   }
   async setModel(modelName: string): Promise<void> {

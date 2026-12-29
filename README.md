@@ -11,6 +11,7 @@ Ollama File Agent is a Visual Studio Code extension that sends the entire file y
 - **Edit file** mode asks Ollama for a complete updated version of the active file and shows it as a proposed edit card.
 - Review proposed edits with **Apply to file**, **View diff**, and **Discard**. By default changes are written only when you click Apply, and VS Code Undo can revert them.
 - Optional **Apply edits to file without confirmation** checkbox (`ollamaFileAgent.autoApplyEdits`) applies proposed edits automatically as soon as Ollama returns them; VS Code Undo can still revert them.
+- Optional **Use root AGENTS.md** checkbox (`ollamaFileAgent.useRootAgentsMd`) includes the `AGENTS.md` file from the current project root, if one exists, in every prompt.
 - Refuses to apply a proposed edit if the file changed after the proposal was created, protecting newer edits.
 - Lets you stop generation, start a new chat, and keep the last active file attached even while the chat view has focus.
 - Lets you pick an installed Ollama model from a quick pick list with **Ollama File Agent: Select Model**.
@@ -61,8 +62,9 @@ The model is instructed to return the complete updated file inside `<updated_fil
 | `ollamaFileAgent.baseUrl` | `http://localhost:11434` | Base URL of the Ollama server. If no protocol is provided, `http://` is used. |
 | `ollamaFileAgent.contextLength` | `8192` | Context window size in tokens sent to Ollama as `options.num_ctx`. Minimum `512`. |
 | `ollamaFileAgent.autoApplyEdits` | `false` | **Apply edits to file without confirmation.** When enabled, proposed edits in Edit file mode are applied automatically instead of waiting for **Apply to file**. |
+| `ollamaFileAgent.useRootAgentsMd` | `false` | **Use root AGENTS.md.** When enabled, the `AGENTS.md` file in the current project root, if present, is included in every prompt. |
 
-Run **Ollama File Agent: Select Model** to query the models installed on your Ollama server and save your choice to the extension configuration. You can also edit the settings from the Settings UI or open them with the sliders button in the chat header. In the Settings UI, `ollamaFileAgent.autoApplyEdits` is shown as the **Apply edits to file without confirmation** checkbox.
+Run **Ollama File Agent: Select Model** to query the models installed on your Ollama server and save your choice to the extension configuration. You can also edit the settings from the Settings UI or open them with the sliders button in the chat header. In the Settings UI, `ollamaFileAgent.autoApplyEdits` is shown as the **Apply edits to file without confirmation** checkbox and `ollamaFileAgent.useRootAgentsMd` is shown as the **Use root AGENTS.md** checkbox.
 
 ### Context Window
 
@@ -84,7 +86,7 @@ If Ollama reports that the prompt is longer than the available context length, i
 
 For each prompt, the extension builds a chat request for Ollama's `/api/chat` endpoint with:
 
-- A system message instructing the model either to answer from the supplied file in Markdown (**Ask**) or to rewrite the complete file inside `<updated_file>` tags (**Edit file**).
+- A system message instructing the model either to answer from the supplied file in Markdown (**Ask**) or to rewrite the complete file inside `<updated_file>` tags (**Edit file**). When **Use root AGENTS.md** is enabled and the current project root contains `AGENTS.md`, its contents are appended to the system message as project instructions.
 - A user message containing the active file's name, path, language, complete text, and your prompt.
 
 The request uses `stream: true` and includes `options.num_ctx` from `ollamaFileAgent.contextLength`. In Ask mode, the returned newline-delimited JSON chunks are displayed in the chat view as they arrive. In Edit file mode, the streamed response is accumulated and parsed into a proposed file edit instead of being shown raw. Connection failures, missing models, HTTP errors, context length errors, malformed responses, and invalid edit responses are shown directly in the chat view.

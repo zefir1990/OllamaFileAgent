@@ -14,28 +14,61 @@ export const EDIT_SYSTEM_PROMPT = [
   "Do not put Markdown code fences inside the tags and do not include explanations, notes, or text outside the tags.",
   "If the request requires no change, return the original file unchanged inside the tags.",
 ].join(" ");
+export const ROOT_AGENTS_MD_SYSTEM_PROMPT = [
+  "The project root AGENTS.md file below contains additional instructions for this project.",
+  "Follow those instructions while answering the user's request.",
+].join(" ");
 export function buildChatMessages(
   fileContext: FileContext,
   userPrompt: string,
+  rootAgentsMdContent?: string,
 ): readonly OllamaChatMessage[] {
-  return buildMessages(fileContext, userPrompt, SYSTEM_PROMPT, "user_request");
+  return buildMessages(
+    fileContext,
+    userPrompt,
+    SYSTEM_PROMPT,
+    "user_request",
+    rootAgentsMdContent,
+  );
 }
 export function buildFileEditMessages(
   fileContext: FileContext,
   userPrompt: string,
+  rootAgentsMdContent?: string,
 ): readonly OllamaChatMessage[] {
-  return buildMessages(fileContext, userPrompt, EDIT_SYSTEM_PROMPT, "edit_request");
+  return buildMessages(
+    fileContext,
+    userPrompt,
+    EDIT_SYSTEM_PROMPT,
+    "edit_request",
+    rootAgentsMdContent,
+  );
 }
 function buildMessages(
   fileContext: FileContext,
   userPrompt: string,
   systemPrompt: string,
   requestTag: string,
+  rootAgentsMdContent?: string,
 ): readonly OllamaChatMessage[] {
   return [
-    { role: "system", content: systemPrompt },
+    { role: "system", content: buildSystemContent(systemPrompt, rootAgentsMdContent) },
     { role: "user", content: buildUserContent(fileContext, userPrompt, requestTag) },
   ];
+}
+function buildSystemContent(
+  systemPrompt: string,
+  rootAgentsMdContent?: string,
+): string {
+  const trimmedRootAgentsMd = rootAgentsMdContent?.trim();
+  if (!trimmedRootAgentsMd) {
+    return systemPrompt;
+  }
+  return [
+    systemPrompt,
+    ROOT_AGENTS_MD_SYSTEM_PROMPT,
+    `<root_agents_md>\n${trimmedRootAgentsMd}\n</root_agents_md>`,
+  ].join("\n\n");
 }
 function buildUserContent(
   fileContext: FileContext,

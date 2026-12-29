@@ -14,6 +14,7 @@ import type {
   AgentSettings,
   AgentSettingsProvider,
 } from "../config/AgentSettings";
+import type { RootAgentsMdProvider } from "../chat/RootAgentsMd";
 import type {
   OllamaChatClientFactory,
   OllamaChatRequest,
@@ -36,6 +37,14 @@ export class FakeSettingsProvider implements AgentSettingsProvider {
   }
   getSettings(): AgentSettings {
     return this.settings;
+  }
+}
+export class FakeRootAgentsMdProvider implements RootAgentsMdProvider {
+  rootAgentsMdContent: string | undefined;
+  readonly requestedFileContexts: FileContext[] = [];
+  async getRootAgentsMd(fileContext: FileContext): Promise<string | undefined> {
+    this.requestedFileContexts.push(fileContext);
+    return this.rootAgentsMdContent;
   }
 }
 export class FakeActiveFileProvider implements ActiveFileProvider {

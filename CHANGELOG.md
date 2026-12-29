@@ -1,5 +1,10 @@
 # Change Log
 
+## Unreleased
+
+- Added the `ollamaFileAgent.useRootAgentsMd` checkbox setting: **Use root AGENTS.md**.
+- When enabled, the `AGENTS.md` file in the current project root, if present, is included in the system prompt for Ask and Edit file modes.
+
 ## 0.5.0
 
 - Added the `ollamaFileAgent.autoApplyEdits` checkbox setting: **Apply edits to file without confirmation**.

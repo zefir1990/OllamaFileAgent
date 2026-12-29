@@ -19,6 +19,7 @@ import {
 } from "./vscode/ChatSidebarViewProvider";
 import { FileEditService } from "./vscode/FileEditService";
 import { ModelSelectionService } from "./vscode/ModelSelectionService";
+import { WorkspaceRootAgentsMdProvider } from "./vscode/WorkspaceRootAgentsMdProvider";
 export function activate(context: ExtensionContext): void {
   const configurationService = new ConfigurationService();
   const activeDocumentTracker = new ActiveDocumentTracker();
@@ -26,6 +27,7 @@ export function activate(context: ExtensionContext): void {
   const chatService = new OllamaChatService(
     configurationService,
     (baseUrl) => new OllamaHttpClient(baseUrl),
+    new WorkspaceRootAgentsMdProvider(),
   );
   const chatController = new ChatController(
     chatService,

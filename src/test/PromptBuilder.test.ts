@@ -5,6 +5,7 @@ import {
   buildChatMessages,
   buildFileEditMessages,
   EDIT_SYSTEM_PROMPT,
+  ROOT_AGENTS_MD_SYSTEM_PROMPT,
   SYSTEM_PROMPT,
 } from "../chat/PromptBuilder";
 describe("buildChatMessages", () => {
@@ -67,6 +68,40 @@ describe("buildChatMessages", () => {
         '<open_file name="empty.txt" path="empty.txt" language="plaintext">\n\n</open_file>',
       ),
     );
+  });
+});
+describe("root AGENTS.md prompt injection", () => {
+  it("appends root AGENTS.md instructions to the system prompt in ask and edit modes", () => {
+    const fileContext: FileContext = {
+      targetId: "file:///workspace/src/sample.ts",
+      name: "sample.ts",
+      path: "src/sample.ts",
+      languageId: "typescript",
+      content: "export const answer = 42;\n",
+    };
+    const chatSystemMessage = buildChatMessages(fileContext, "Explain", "  Use tabs.  ")[0];
+    const editSystemMessage = buildFileEditMessages(fileContext, "Rename", "Use tabs.")[0];
+    ok(chatSystemMessage);
+    ok(editSystemMessage);
+    const expectedChatContent = [
+      SYSTEM_PROMPT,
+      ROOT_AGENTS_MD_SYSTEM_PROMPT,
+      "<root_agents_md>\nUse tabs.\n</root_agents_md>",
+    ].join("\n\n");
+    deepEqual(chatSystemMessage, { role: "system", content: expectedChatContent });
+    ok(editSystemMessage.content.startsWith(EDIT_SYSTEM_PROMPT));
+    ok(editSystemMessage.content.endsWith("<root_agents_md>\nUse tabs.\n</root_agents_md>"));
+  });
+  it("ignores blank root AGENTS.md content", () => {
+    const fileContext: FileContext = {
+      targetId: "file:///workspace/src/sample.ts",
+      name: "sample.ts",
+      path: "src/sample.ts",
+      languageId: "typescript",
+      content: "export const answer = 42;\n",
+    };
+    const systemMessage = buildChatMessages(fileContext, "Explain", " \n\t ")[0];
+    deepEqual(systemMessage, { role: "system", content: SYSTEM_PROMPT });
   });
 });
 describe("buildFileEditMessages", () => {

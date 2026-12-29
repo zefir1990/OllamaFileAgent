@@ -34,6 +34,7 @@ const defaultSettings: AgentSettings = {
   model: "qwen3.5:2b",
   contextLength: 8192,
   autoApplyEdits: false,
+  useRootAgentsMd: false,
 };
 interface ControllerFixture {
   readonly answerService: ControllableAnswerService;
@@ -108,6 +109,7 @@ describe("ChatController", () => {
       model: "mimo-v2.6:9b-q4_K_M",
       contextLength: 16384,
       autoApplyEdits: false,
+      useRootAgentsMd: false,
     });
     noFileFixture.controller.processMessage({ type: "ready" });
     const noFileHydrate = noFileFixture.view.ofType("hydrate")[0];
@@ -134,6 +136,7 @@ describe("ChatController", () => {
       model: "   ",
       contextLength: 8192,
       autoApplyEdits: false,
+      useRootAgentsMd: false,
     });
     noModelFixture.controller.submitPrompt("Explain this file");
     equal(noModelFixture.answerService.requests.length, 0);
@@ -306,6 +309,7 @@ describe("ChatController", () => {
       model: "mimo-v2.6:9b-q4_K_M",
       contextLength: 16384,
       autoApplyEdits: false,
+      useRootAgentsMd: false,
     };
     fixture.controller.notifySessionChanged();
     const sessionEvent = fixture.view.ofType("sessionChanged")[0];
